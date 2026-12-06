@@ -1,0 +1,21 @@
+{
+  "schema_version": "0.1.0-draft",
+  "frozen": false,
+  "dataset": "CIC-IDS2017",
+  "dropped_columns": [
+    "Destination Port",
+    "Fwd Header Length.1"
+  ],
+  "ordered_features": [],
+  "categories": {
+    "immutable": [],
+    "mutable_integer": [],
+    "mutable_continuous": [],
+    "derived_rate": []
+  },
+  "feature_bounds": {},
+  "derived_formulas": {
+    "Flow Bytes/s": "total_bytes / flow_duration_seconds",
+    "Flow Packets/s": "total_packets / flow_duration_seconds"
+  }
+}

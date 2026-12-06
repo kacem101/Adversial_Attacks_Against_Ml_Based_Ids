@@ -1,0 +1,276 @@
+"""Merge-gate integrity checks for shapes, NaN/Inf safety, schema, and scaler bounds.
+
+Executed on every pull request into `main` via `pytest tests/test_shapes.py -v`.
+Can also run directly with `python tests/test_shapes.py` when pytest is unavailable.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+from typing import Any
+
+import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import config
+from evaluation.master_benchmark import compute_tp_asr
+
+try:
+    import pytest
+except ImportError:  # pragma: no cover - allows standalone execution without pytest
+    pytest = None
+
+
+class _LocalSkip(Exception):
+    """Fallback skip exception when running without pytest."""
+
+
+def _skip(reason: str) -> None:
+    if pytest is not None:
+        pytest.skip(reason)
+    raise _LocalSkip(reason)
+
+
+def assert_valid_feature_matrix(
+    X: np.ndarray,
+    expected_features: int | None = None,
+    max_abs_bound: float = 1e4,
+    name: str = "X",
+) -> None:
+    """Validate 2D shape, finite values, and standardized magnitude bounds."""
+    assert isinstance(X, np.ndarray), f"{name} must be a numpy ndarray."
+    assert X.ndim == 2, f"{name} must be 2D, got shape {X.shape}."
+    assert X.shape[0] > 0 and X.shape[1] > 0, f"{name} must be non-empty, got {X.shape}."
+    if expected_features is not None:
+        assert X.shape[1] == expected_features, (
+            f"{name} expected {expected_features} features, got {X.shape[1]}."
+        )
+    assert np.isfinite(X).all(), f"{name} contains NaN or Inf values."
+    max_abs = float(np.max(np.abs(X)))
+    assert max_abs <= max_abs_bound, (
+        f"{name} max |value|={max_abs:.2f} exceeds bound {max_abs_bound}."
+    )
+
+
+def assert_valid_labels(y: np.ndarray, expected_rows: int, name: str = "y") -> None:
+    """Validate 1D binary {0, 1} label vector alignment."""
+    assert isinstance(y, np.ndarray), f"{name} must be a numpy ndarray."
+    assert y.ndim == 1, f"{name} must be 1D, got shape {y.shape}."
+    assert y.shape[0] == expected_rows, (
+        f"{name} length {y.shape[0]} != expected rows {expected_rows}."
+    )
+    assert np.isfinite(y).all(), f"{name} contains NaN or Inf values."
+    unique_vals = set(np.unique(y).tolist())
+    assert unique_vals.issubset({0, 1}), f"{name} has invalid label values: {unique_vals}."
+
+
+def test_directory_structure_exists() -> None:
+    """Verify all shared directories and entry files from Section 4.3 exist."""
+    required_dirs = [
+        config.DATA_DIR,
+        config.RAW_DATA_DIR,
+        config.FROZEN_SPLITS_DIR,
+        config.MODELS_DIR,
+        config.CHECKPOINTS_DIR,
+        config.CONSTRAINTS_DIR,
+        config.ATTACKS_DIR,
+        config.GENERATED_ADV_DIR,
+        config.DEFENSES_DIR,
+        config.HARDENED_MODELS_DIR,
+        config.EVALUATION_DIR,
+        config.RESULTS_DIR,
+    ]
+    for directory in required_dirs:
+        assert directory.is_dir(), f"Missing required directory: {directory}"
+
+    required_files = [
+        config.PROJECT_ROOT / ".gitattributes",
+        config.PROJECT_ROOT / ".gitignore",
+        config.PROJECT_ROOT / "requirements.txt",
+        config.PROJECT_ROOT / "config.py",
+        config.FEATURE_SCHEMA_PATH,
+        config.DATA_DIR / "data_pipeline.py",
+        config.MODELS_DIR / "wrappers.py",
+        config.CONSTRAINTS_DIR / "domain_constraints.py",
+        config.CONSTRAINTS_DIR / "realism_auditor.py",
+        config.ATTACKS_DIR / "whitebox_attacks.py",
+        config.ATTACKS_DIR / "blackbox_attacks.py",
+        config.DEFENSES_DIR / "defenses.py",
+        config.EVALUATION_DIR / "master_benchmark.py",
+    ]
+    for file_path in required_files:
+        assert file_path.is_file(), f"Missing required file: {file_path}"
+
+
+def test_config_invariants() -> None:
+    """Verify split proportions, epsilon budgets, and class label constants."""
+    ratio_sum = sum(config.SPLIT_RATIOS.values())
+    assert abs(ratio_sum - 1.0) < 1e-9, f"Split ratios must sum to 1.0, got {ratio_sum}."
+    train_pool = config.SPLIT_RATIOS["train_main"] + config.SPLIT_RATIOS["train_shadow"]
+    shadow_share = config.SPLIT_RATIOS["train_shadow"] / train_pool
+    assert abs(shadow_share - 0.20) < 1e-9, (
+        f"Shadow slice must be 20% of training pool, got {shadow_share:.4f}."
+    )
+    assert config.EPSILONS == sorted(config.EPSILONS) and all(e > 0 for e in config.EPSILONS)
+    assert config.CLASS_NAMES == {0: "Benign", 1: "Attack"}
+    assert config.SAMPLE_SIZE == 2000
+    assert config.TEST_MAL_SUBSET_SIZE == 1000
+
+
+def test_feature_schema_structure() -> None:
+    """Validate constraints/feature_schema.json structure and disjoint category sets."""
+    with config.FEATURE_SCHEMA_PATH.open("r", encoding="utf-8") as handle:
+        schema: dict[str, Any] = json.load(handle)
+
+    required_keys = {
+        "schema_version",
+        "frozen",
+        "dataset",
+        "dropped_columns",
+        "ordered_features",
+        "categories",
+        "feature_bounds",
+        "derived_formulas",
+    }
+    assert required_keys.issubset(schema.keys()), (
+        f"Schema missing keys: {required_keys - set(schema.keys())}"
+    )
+
+    expected_cats = {"immutable", "mutable_integer", "mutable_continuous", "derived_rate"}
+    categories = schema["categories"]
+    assert set(categories.keys()) == expected_cats, (
+        f"Category keys mismatch: {set(categories.keys())}"
+    )
+
+    seen: set[str] = set()
+    for cat_name, cols in categories.items():
+        assert isinstance(cols, list), f"Category {cat_name} must be a list."
+        overlap = seen.intersection(cols)
+        assert not overlap, f"Duplicate feature(s) across categories: {overlap}"
+        seen.update(cols)
+
+    ordered = schema["ordered_features"]
+    assert isinstance(ordered, list)
+    assert len(ordered) == len(set(ordered)), "ordered_features must not contain duplicates."
+
+    if schema["frozen"]:
+        assert len(ordered) > 0, "Frozen schema must define non-empty ordered_features."
+        assert seen == set(ordered), (
+            "Frozen schema categories must partition ordered_features completely."
+        )
+
+
+def test_array_validation_and_tp_asr_helpers() -> None:
+    """Smoke-test array checks and TP-only ASR calculation on synthetic data."""
+    rng = np.random.default_rng(config.RANDOM_SEED)
+    X_ok = rng.normal(0.0, 1.0, size=(32, 10)).astype(np.float32)
+    y_ok = rng.integers(0, 2, size=32)
+    assert_valid_feature_matrix(X_ok, expected_features=10, name="synthetic_ok")
+    assert_valid_labels(y_ok, expected_rows=32, name="synthetic_y")
+
+    X_nan = X_ok.copy()
+    X_nan[0, 0] = np.nan
+    try:
+        assert_valid_feature_matrix(X_nan, expected_features=10, name="synthetic_nan")
+        raise AssertionError("Expected NaN array to fail validation.")
+    except AssertionError:
+        pass
+
+    # Verify TP-only ASR ignores benign rows and already-missed attacks (FN).
+    y_true = np.array([0, 1, 1, 1])
+    y_clean = np.array([0, 1, 1, 0])  # 2 true-positive attacks (indices 1 and 2)
+    y_adv = np.array([1, 0, 1, 0])    # 1 of 2 TPs flipped to benign -> ASR = 0.5
+    assert abs(compute_tp_asr(y_true, y_clean, y_adv) - 0.5) < 1e-9
+
+
+def test_sample_split_integrity() -> None:
+    """Validate Hour-6 X_sample.npy and y_sample.npy once frozen."""
+    x_path = config.FROZEN_SPLITS_DIR / "X_sample.npy"
+    y_path = config.FROZEN_SPLITS_DIR / "y_sample.npy"
+    if not x_path.exists() or not y_path.exists():
+        _skip("Awaiting Hour-6 X_sample.npy / y_sample.npy freeze.")
+
+    X_sample = np.load(x_path)
+    y_sample = np.load(y_path)
+
+    with config.FEATURE_SCHEMA_PATH.open("r", encoding="utf-8") as handle:
+        schema = json.load(handle)
+    expected_dim = len(schema["ordered_features"]) if schema.get("frozen") else None
+
+    assert_valid_feature_matrix(X_sample, expected_features=expected_dim, name="X_sample")
+    assert_valid_labels(y_sample, expected_rows=X_sample.shape[0], name="y_sample")
+
+
+def test_frozen_splits_integrity() -> None:
+    """Validate Day-2 frozen splits, feature alignment, and scaler statistics."""
+    split_names = ["train_main", "train_shadow", "val", "test"]
+    missing = [
+        name
+        for name in split_names
+        if not (config.FROZEN_SPLITS_DIR / f"X_{name}.npy").exists()
+        or not (config.FROZEN_SPLITS_DIR / f"y_{name}.npy").exists()
+    ]
+    if missing:
+        _skip(f"Awaiting Day-2 frozen splits ({', '.join(missing)}).")
+
+    with config.FEATURE_SCHEMA_PATH.open("r", encoding="utf-8") as handle:
+        schema = json.load(handle)
+    expected_dim = len(schema["ordered_features"]) if schema.get("frozen") else None
+
+    loaded_dims: set[int] = set()
+    for name in split_names:
+        X = np.load(config.FROZEN_SPLITS_DIR / f"X_{name}.npy")
+        y = np.load(config.FROZEN_SPLITS_DIR / f"y_{name}.npy")
+        assert_valid_feature_matrix(X, expected_features=expected_dim, name=f"X_{name}")
+        assert_valid_labels(y, expected_rows=X.shape[0], name=f"y_{name}")
+        loaded_dims.add(X.shape[1])
+
+        if name == "train_main":
+            col_means = np.mean(X, axis=0)
+            assert np.max(np.abs(col_means)) < 0.05, (
+                "X_train_main should be centered near 0 by train-only StandardScaler."
+            )
+
+    assert len(loaded_dims) == 1, f"Inconsistent feature widths across splits: {loaded_dims}"
+
+    mal_1k_path = config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy"
+    if mal_1k_path.exists():
+        X_mal_1k = np.load(mal_1k_path)
+        assert X_mal_1k.shape[0] == config.TEST_MAL_SUBSET_SIZE, (
+            f"X_test_mal_1k must have {config.TEST_MAL_SUBSET_SIZE} rows, got {X_mal_1k.shape[0]}."
+        )
+        assert_valid_feature_matrix(
+            X_mal_1k, expected_features=next(iter(loaded_dims)), name="X_test_mal_1k"
+        )
+
+
+def _run_standalone() -> int:
+    tests = [
+        test_directory_structure_exists,
+        test_config_invariants,
+        test_feature_schema_structure,
+        test_array_validation_and_tp_asr_helpers,
+        test_sample_split_integrity,
+        test_frozen_splits_integrity,
+    ]
+    passed = 0
+    skipped = 0
+    for fn in tests:
+        try:
+            fn()
+            print(f"[PASS] {fn.__name__}")
+            passed += 1
+        except _LocalSkip as exc:
+            print(f"[SKIP] {fn.__name__}: {exc}")
+            skipped += 1
+    print(f"\nSummary: {passed} passed, {skipped} skipped.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_run_standalone())

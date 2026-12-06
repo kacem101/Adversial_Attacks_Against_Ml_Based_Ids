@@ -7,10 +7,12 @@ __pycache__/
 build/
 dist/
 
-# Virtual environments
+# Virtual environments & local tool caches
 .venv/
 venv/
 env/
+.uv_cache/
+.art/
 
 # Testing & caches
 .pytest_cache/

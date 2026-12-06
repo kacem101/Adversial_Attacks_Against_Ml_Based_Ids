@@ -2,7 +2,7 @@
 
 Reproducible experimental testbed evaluating unconstrained feature-space evasion, semantically constrained attacks, black-box surrogate/GAN attacks, adaptive white-box attacks, and adversarial defenses on **CIC-IDS2017**.
 
-See [Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md](Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md) for the full research synthesis and 7-day execution protocol.
+See [Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md](Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md) for the full research synthesis and [docs/MEMBER_TIMELINES.md](docs/MEMBER_TIMELINES.md) for per-member 7-day schedules, handoff gates, fail-safe cutoffs, and environment/Git handling rules.
 
 ## Team Track Ownership
 
@@ -59,14 +59,14 @@ See [Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md](Adversarial_Attacks_ML_IDS_7Day
    git lfs pull
    ```
 
-2. **Create a Python 3.10+ environment and install dependencies:**
+2. **Create a Python 3.10+ `.venv` with `uv` and install dependencies:**
    ```bash
-   python -m venv .venv
+   uv venv .venv --python 3.10
    # Windows PowerShell:
    .venv\Scripts\Activate.ps1
    # Linux/macOS:
    # source .venv/bin/activate
-   pip install -r requirements.txt
+   uv pip install -r requirements.txt
    ```
 
 3. **Place raw CIC-IDS2017 CSV files inside `data/raw/`** (never commit raw CSVs; they are gitignored).

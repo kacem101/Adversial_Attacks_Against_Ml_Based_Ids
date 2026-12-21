@@ -2,20 +2,667 @@
   "schema_version": "0.1.0-draft",
   "frozen": false,
   "dataset": "CIC-IDS2017",
+  "target_column": "Label",
   "dropped_columns": [
+    "Flow ID",
+    "Source IP",
+    "Source Port",
+    "Destination IP",
     "Destination Port",
-    "Fwd Header Length.1"
+    "Protocol",
+    "Timestamp",
+    "Fwd Header Length.1",
+    "Bwd PSH Flags",
+    "Bwd URG Flags",
+    "Fwd Avg Bytes/Bulk",
+    "Fwd Avg Packets/Bulk",
+    "Fwd Avg Bulk Rate",
+    "Bwd Avg Bytes/Bulk",
+    "Bwd Avg Packets/Bulk",
+    "Bwd Avg Bulk Rate"
   ],
   "ordered_features": [],
   "categories": {
-    "immutable": [],
-    "mutable_integer": [],
-    "mutable_continuous": [],
-    "derived_rate": []
+    "immutable": [
+      "Fwd PSH Flags",
+      "Fwd URG Flags",
+      "FIN Flag Count",
+      "SYN Flag Count",
+      "RST Flag Count",
+      "PSH Flag Count",
+      "ACK Flag Count",
+      "URG Flag Count",
+      "CWE Flag Count",
+      "ECE Flag Count",
+      "Init_Win_bytes_forward",
+      "Init_Win_bytes_backward",
+      "min_seg_size_forward",
+      "Total Backward Packets",
+      "Total Length of Bwd Packets",
+      "Bwd Packet Length Max",
+      "Bwd Packet Length Min",
+      "Bwd Packet Length Std",
+      "Bwd IAT Total",
+      "Bwd IAT Mean",
+      "Bwd IAT Std",
+      "Bwd IAT Max",
+      "Bwd IAT Min",
+      "Bwd Header Length"
+    ],
+    "mutable_integer": [
+      "Flow Duration",
+      "Total Fwd Packets",
+      "Total Length of Fwd Packets",
+      "Fwd Packet Length Max",
+      "Fwd Packet Length Min",
+      "Flow IAT Max",
+      "Flow IAT Min",
+      "Fwd IAT Total",
+      "Fwd IAT Max",
+      "Fwd IAT Min",
+      "Fwd Header Length",
+      "Min Packet Length",
+      "Max Packet Length",
+      "act_data_pkt_fwd",
+      "Active Max",
+      "Active Min",
+      "Idle Max",
+      "Idle Min"
+    ],
+    "mutable_continuous": [
+      "Fwd Packet Length Std",
+      "Flow IAT Mean",
+      "Flow IAT Std",
+      "Fwd IAT Mean",
+      "Fwd IAT Std",
+      "Packet Length Mean",
+      "Packet Length Std",
+      "Active Mean",
+      "Active Std",
+      "Idle Mean",
+      "Idle Std"
+    ],
+    "derived_rate": [
+      "Flow Bytes/s",
+      "Flow Packets/s",
+      "Fwd Packets/s",
+      "Bwd Packets/s",
+      "Fwd Packet Length Mean",
+      "Bwd Packet Length Mean",
+      "Avg Fwd Segment Size",
+      "Avg Bwd Segment Size",
+      "Average Packet Size",
+      "Packet Length Variance",
+      "Down/Up Ratio",
+      "Subflow Fwd Packets",
+      "Subflow Fwd Bytes",
+      "Subflow Bwd Packets",
+      "Subflow Bwd Bytes"
+    ]
   },
-  "feature_bounds": {},
+  "feature_bounds": {
+    "Flow Duration": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": -13.0,
+      "observed_max": 119999998.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Total Fwd Packets": {
+      "min": 1.0,
+      "max": 219759.0,
+      "observed_min": 1.0,
+      "observed_max": 219759.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Total Backward Packets": {
+      "min": 0.0,
+      "max": 291922.0,
+      "observed_min": 0.0,
+      "observed_max": 291922.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Total Length of Fwd Packets": {
+      "min": 0.0,
+      "max": 12900000.0,
+      "observed_min": 0.0,
+      "observed_max": 12900000.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Total Length of Bwd Packets": {
+      "min": 0.0,
+      "max": 655453030.0,
+      "observed_min": 0.0,
+      "observed_max": 655453030.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Fwd Packet Length Max": {
+      "min": 0.0,
+      "max": 24820.0,
+      "observed_min": 0.0,
+      "observed_max": 24820.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Fwd Packet Length Min": {
+      "min": 0.0,
+      "max": 2325.0,
+      "observed_min": 0.0,
+      "observed_max": 2325.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Fwd Packet Length Mean": {
+      "min": 0.0,
+      "max": 5940.857143,
+      "observed_min": 0.0,
+      "observed_max": 5940.857143,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Fwd Packet Length Std": {
+      "min": 0.0,
+      "max": 7125.5968458437,
+      "observed_min": 0.0,
+      "observed_max": 7125.5968458437,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Bwd Packet Length Max": {
+      "min": 0.0,
+      "max": 19530.0,
+      "observed_min": 0.0,
+      "observed_max": 19530.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Bwd Packet Length Min": {
+      "min": 0.0,
+      "max": 2896.0,
+      "observed_min": 0.0,
+      "observed_max": 2896.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Bwd Packet Length Mean": {
+      "min": 0.0,
+      "max": 5800.5,
+      "observed_min": 0.0,
+      "observed_max": 5800.5,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Bwd Packet Length Std": {
+      "min": 0.0,
+      "max": 8194.660487,
+      "observed_min": 0.0,
+      "observed_max": 8194.660487,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Flow Bytes/s": {
+      "min": 0.0,
+      "max": 2071000000.0,
+      "observed_min": -261000000.0,
+      "observed_max": 2071000000.0,
+      "dtype": "float",
+      "unit": "bytes/second"
+    },
+    "Flow Packets/s": {
+      "min": 0.0,
+      "max": 4000000.0,
+      "observed_min": -2000000.0,
+      "observed_max": 4000000.0,
+      "dtype": "float",
+      "unit": "packets/second"
+    },
+    "Flow IAT Mean": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": -13.0,
+      "observed_max": 120000000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Flow IAT Std": {
+      "min": 0.0,
+      "max": 84800261.56640792,
+      "observed_min": 0.0,
+      "observed_max": 84800261.56640792,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Flow IAT Max": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": -13.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Flow IAT Min": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": -14.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Fwd IAT Total": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Fwd IAT Mean": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Fwd IAT Std": {
+      "min": 0.0,
+      "max": 84602929.2769822,
+      "observed_min": 0.0,
+      "observed_max": 84602929.2769822,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Fwd IAT Max": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Fwd IAT Min": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": -12.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Bwd IAT Total": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Bwd IAT Mean": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Bwd IAT Std": {
+      "min": 0.0,
+      "max": 84418013.7826341,
+      "observed_min": 0.0,
+      "observed_max": 84418013.7826341,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Bwd IAT Max": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Bwd IAT Min": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Fwd PSH Flags": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Fwd URG Flags": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Fwd Header Length": {
+      "min": 0.0,
+      "max": 4644908.0,
+      "observed_min": -32212234632.0,
+      "observed_max": 4644908.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Bwd Header Length": {
+      "min": 0.0,
+      "max": 5838440.0,
+      "observed_min": -1073741320.0,
+      "observed_max": 5838440.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Fwd Packets/s": {
+      "min": 0.0,
+      "max": 3000000.0,
+      "observed_min": 0.0,
+      "observed_max": 3000000.0,
+      "dtype": "float",
+      "unit": "packets/second"
+    },
+    "Bwd Packets/s": {
+      "min": 0.0,
+      "max": 2000000.0,
+      "observed_min": 0.0,
+      "observed_max": 2000000.0,
+      "dtype": "float",
+      "unit": "packets/second"
+    },
+    "Min Packet Length": {
+      "min": 0.0,
+      "max": 1448.0,
+      "observed_min": 0.0,
+      "observed_max": 1448.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Max Packet Length": {
+      "min": 0.0,
+      "max": 24820.0,
+      "observed_min": 0.0,
+      "observed_max": 24820.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Packet Length Mean": {
+      "min": 0.0,
+      "max": 3337.142857,
+      "observed_min": 0.0,
+      "observed_max": 3337.142857,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Packet Length Std": {
+      "min": 0.0,
+      "max": 4731.522394,
+      "observed_min": 0.0,
+      "observed_max": 4731.522394,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Packet Length Variance": {
+      "min": 0.0,
+      "max": 22400000.0,
+      "observed_min": 0.0,
+      "observed_max": 22400000.0,
+      "dtype": "float",
+      "unit": "bytes^2"
+    },
+    "FIN Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "SYN Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "RST Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "PSH Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "ACK Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "URG Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "CWE Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "ECE Flag Count": {
+      "min": 0.0,
+      "max": 1.0,
+      "observed_min": 0.0,
+      "observed_max": 1.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Down/Up Ratio": {
+      "min": 0.0,
+      "max": 156.0,
+      "observed_min": 0.0,
+      "observed_max": 156.0,
+      "dtype": "int",
+      "unit": "ratio"
+    },
+    "Average Packet Size": {
+      "min": 0.0,
+      "max": 3893.333333,
+      "observed_min": 0.0,
+      "observed_max": 3893.333333,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Avg Fwd Segment Size": {
+      "min": 0.0,
+      "max": 5940.857143,
+      "observed_min": 0.0,
+      "observed_max": 5940.857143,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Avg Bwd Segment Size": {
+      "min": 0.0,
+      "max": 5800.5,
+      "observed_min": 0.0,
+      "observed_max": 5800.5,
+      "dtype": "float",
+      "unit": "bytes"
+    },
+    "Subflow Fwd Packets": {
+      "min": 1.0,
+      "max": 219759.0,
+      "observed_min": 1.0,
+      "observed_max": 219759.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Subflow Fwd Bytes": {
+      "min": 0.0,
+      "max": 12870338.0,
+      "observed_min": 0.0,
+      "observed_max": 12870338.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Subflow Bwd Packets": {
+      "min": 0.0,
+      "max": 291922.0,
+      "observed_min": 0.0,
+      "observed_max": 291922.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "Subflow Bwd Bytes": {
+      "min": 0.0,
+      "max": 655453030.0,
+      "observed_min": 0.0,
+      "observed_max": 655453030.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Init_Win_bytes_forward": {
+      "min": -1.0,
+      "max": 65535.0,
+      "observed_min": -1.0,
+      "observed_max": 65535.0,
+      "dtype": "int",
+      "unit": "bytes",
+      "sentinel": -1
+    },
+    "Init_Win_bytes_backward": {
+      "min": -1.0,
+      "max": 65535.0,
+      "observed_min": -1.0,
+      "observed_max": 65535.0,
+      "dtype": "int",
+      "unit": "bytes",
+      "sentinel": -1
+    },
+    "act_data_pkt_fwd": {
+      "min": 0.0,
+      "max": 213557.0,
+      "observed_min": 0.0,
+      "observed_max": 213557.0,
+      "dtype": "int",
+      "unit": "count"
+    },
+    "min_seg_size_forward": {
+      "min": 0.0,
+      "max": 138.0,
+      "observed_min": -536870661.0,
+      "observed_max": 138.0,
+      "dtype": "int",
+      "unit": "bytes"
+    },
+    "Active Mean": {
+      "min": 0.0,
+      "max": 110000000.0,
+      "observed_min": 0.0,
+      "observed_max": 110000000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Active Std": {
+      "min": 0.0,
+      "max": 74200000.0,
+      "observed_min": 0.0,
+      "observed_max": 74200000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Active Max": {
+      "min": 0.0,
+      "max": 110000000.0,
+      "observed_min": 0.0,
+      "observed_max": 110000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Active Min": {
+      "min": 0.0,
+      "max": 110000000.0,
+      "observed_min": 0.0,
+      "observed_max": 110000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Idle Mean": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Idle Std": {
+      "min": 0.0,
+      "max": 76900000.0,
+      "observed_min": 0.0,
+      "observed_max": 76900000.0,
+      "dtype": "float",
+      "unit": "microseconds"
+    },
+    "Idle Max": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    },
+    "Idle Min": {
+      "min": 0.0,
+      "max": 120000000.0,
+      "observed_min": 0.0,
+      "observed_max": 120000000.0,
+      "dtype": "int",
+      "unit": "microseconds"
+    }
+  },
   "derived_formulas": {
-    "Flow Bytes/s": "total_bytes / flow_duration_seconds",
-    "Flow Packets/s": "total_packets / flow_duration_seconds"
+    "Flow Bytes/s": "(Total Length of Fwd Packets + Total Length of Bwd Packets) / (Flow Duration / 1e6)",
+    "Flow Packets/s": "(Total Fwd Packets + Total Backward Packets) / (Flow Duration / 1e6)",
+    "Fwd Packets/s": "Total Fwd Packets / (Flow Duration / 1e6)",
+    "Bwd Packets/s": "Total Backward Packets / (Flow Duration / 1e6)",
+    "Fwd Packet Length Mean": "Total Length of Fwd Packets / Total Fwd Packets",
+    "Bwd Packet Length Mean": "Total Length of Bwd Packets / Total Backward Packets (0.0 if Total Backward Packets == 0)",
+    "Avg Fwd Segment Size": "Total Length of Fwd Packets / Total Fwd Packets",
+    "Avg Bwd Segment Size": "Total Length of Bwd Packets / Total Backward Packets (0.0 if Total Backward Packets == 0)",
+    "Average Packet Size": "Packet Length Mean * (Total Fwd Packets + Total Backward Packets + 1) / (Total Fwd Packets + Total Backward Packets)",
+    "Packet Length Variance": "Packet Length Std ** 2",
+    "Down/Up Ratio": "floor(Total Backward Packets / Total Fwd Packets)",
+    "Subflow Fwd Packets": "Total Fwd Packets",
+    "Subflow Fwd Bytes": "Total Length of Fwd Packets",
+    "Subflow Bwd Packets": "Total Backward Packets",
+    "Subflow Bwd Bytes": "Total Length of Bwd Packets"
   }
 }

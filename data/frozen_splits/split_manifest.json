@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "train_main": 1433391,
+    "train_shadow": 361530,
+    "val": 391157,
+    "test": 388186
+  },
+  "x_test_mal_1k_rows": 1000,
+  "random_seed": 42
+}

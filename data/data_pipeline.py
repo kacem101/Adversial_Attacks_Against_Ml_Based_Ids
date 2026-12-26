@@ -2,6 +2,8 @@
 
 Owner: Member 1 (Data, Baselines & Ensemble Lead).
 """
+
+from __future__ import annotations
 import sys
 from pathlib import Path
 
@@ -29,7 +31,6 @@ print(config.DATA_DIR)
 print(config.RAW_DATA_DIR)
 
 
-from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
@@ -185,21 +186,6 @@ def make_session_grouped_splits(
     y_all = df_split["y"].to_numpy().astype(np.int64)
     family_all = df_split["attack_family"].to_numpy()
 
-    # Unblock sample (finite rows only; no imputer/scaler fit here)
-    finite_mask = np.isfinite(X_all).all(axis=1) & np.isfinite(y_all)
-    X_finite = X_all[finite_mask]
-    y_finite = y_all[finite_mask]
-    rng = np.random.default_rng(seed)
-    n_sample = min(config.SAMPLE_SIZE, len(X_finite))
-    idx_b = np.where(y_finite == 0)[0]
-    idx_a = np.where(y_finite == 1)[0]
-    n_b = min(int(round(n_sample * (len(idx_b) / len(y_finite)))), len(idx_b))
-    n_a = min(n_sample - n_b, len(idx_a))
-    sample_idx = np.concatenate([rng.choice(idx_b, n_b, replace=False), rng.choice(idx_a, n_a, replace=False)])
-    rng.shuffle(sample_idx)
-    X_sample = X_finite[sample_idx].astype(np.float32)
-    y_sample = y_finite[sample_idx].astype(np.int64)
-
     # Contiguous block group_id within (Day, attack_family) to avoid burst/session leakage.
     # MachineLearningCVE CSVs have no Flow ID/src-dst IP/Timestamp, so we use this fallback grouping.
     block_size = 100
@@ -245,7 +231,7 @@ def make_session_grouped_splits(
         "train_shadow": {"X": X[train_shadow_idx], "y": y[train_shadow_idx], "attack_family": family[train_shadow_idx]},
         "val": {"X": X[val_idx], "y": y[val_idx], "attack_family": family[val_idx]},
         "test": {"X": X[test_idx], "y": y[test_idx], "attack_family": family[test_idx]},
-        "_meta": {"ordered_features": ordered_features, "X_sample": X_sample, "y_sample": y_sample},
+        "_meta": {"ordered_features": ordered_features},
     }
     return splits
 
@@ -281,6 +267,19 @@ def fit_and_apply_preprocessing(splits: dict[str, Any]) -> tuple[dict[str, Any],
     joblib.dump(scaler, Path(config.CHECKPOINTS_DIR) / "scaler.joblib")
 
     return splits, imputer, scaler
+
+def make_scaled_sample(X: Any, y: Any, seed: int = config.RANDOM_SEED) -> tuple[Any, Any]:
+    """Stratified sample from the already imputed and scaled train_main split."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    n_sample = min(config.SAMPLE_SIZE, len(y))
+    idx_b, idx_a = np.where(y == 0)[0], np.where(y == 1)[0]
+    n_b = min(int(round(n_sample * len(idx_b) / len(y))), len(idx_b))
+    n_a = min(n_sample - n_b, len(idx_a))
+    idx = np.concatenate([rng.choice(idx_b, n_b, replace=False), rng.choice(idx_a, n_a, replace=False)])
+    rng.shuffle(idx)
+    return X[idx].astype(np.float32), y[idx].astype(np.int64)
 
 def export_frozen_splits(
     splits: dict[str, Any],
@@ -337,10 +336,9 @@ def export_frozen_splits(
     np.save(output_dir / "family_test_mal_1k.npy", fam_mal[pick_idx])
 
     # Required unblock sample
-    meta = splits.get("_meta", {})
-    if "X_sample" in meta and "y_sample" in meta:
-        np.save(output_dir / "X_sample.npy", meta["X_sample"].astype(np.float32))
-        np.save(output_dir / "y_sample.npy", meta["y_sample"].astype(np.int64))
+    X_sample, y_sample = make_scaled_sample(splits["train_main"]["X"], splits["train_main"]["y"])
+    np.save(output_dir / "X_sample.npy", X_sample)
+    np.save(output_dir / "y_sample.npy", y_sample)
 
     manifest = {
         "rows": {name: int(len(splits[name]["X"])) for name in ["train_main", "train_shadow", "val", "test"]},

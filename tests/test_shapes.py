@@ -249,6 +249,76 @@ def test_frozen_splits_integrity() -> None:
         )
 
 
+def test_defenses_mask_and_restricted_wrapper() -> None:
+    """Validate Member 5 restricted-feature masking/wrapper on small stand-in data only."""
+    from sklearn.dummy import DummyClassifier
+
+    from defenses.defenses import RestrictedFeatureClassifier, apply_feature_mask
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(20, 6)).astype(np.float32)
+    y = np.array([0, 1] * 10, dtype=np.int64)
+
+    masked = apply_feature_mask(X, [1, 4])
+    assert masked.shape == X.shape
+    assert np.allclose(masked[:, [1, 4]], 0.0)
+    assert np.allclose(masked[:, [0, 2, 3, 5]], X[:, [0, 2, 3, 5]])
+
+    base = DummyClassifier(strategy="most_frequent")
+    wrapper = RestrictedFeatureClassifier(model=base, dropped_indices=[1, 4], n_features=6)
+    wrapper.fit(X, y)
+    preds = wrapper.predict(X)
+    probs = wrapper.predict_proba(X)
+    assert preds.shape == (20,)
+    assert probs.shape == (20, 2)
+    assert set(np.unique(preds).tolist()).issubset({0, 1})
+    # Wrapper must keep mask metadata and enforce expected width.
+    assert wrapper.dropped_indices_ == [1, 4]
+    try:
+        wrapper.predict(X[:, :5])
+        raise AssertionError("Expected wrong-width input to fail.")
+    except ValueError:
+        pass
+
+
+def test_master_benchmark_metric_helpers() -> None:
+    """Validate Member 5 benchmark metric helpers (no real artifacts written)."""
+    from evaluation.master_benchmark import _binary_metrics, _per_family_metrics, _require_file
+
+    y_true = np.array([0, 0, 1, 1, 1], dtype=np.int64)
+    y_pred = np.array([0, 1, 1, 0, 1], dtype=np.int64)
+    scores = np.array([0.1, 0.8, 0.9, 0.2, 0.7], dtype=np.float64)
+    m = _binary_metrics(y_true, y_pred, scores)
+    assert m["tp"] == 2.0 and m["tn"] == 1.0 and m["fp"] == 1.0 and m["fn"] == 1.0
+    assert abs(m["attack_recall"] - (2 / 3)) < 1e-9
+    assert abs(m["fpr"] - 0.5) < 1e-9
+    assert 0.0 <= m["macro_f1"] <= 1.0
+
+    fam = np.array(["DoS", "DoS", "PortScan", "Benign", "PortScan"])
+    fam_rows = _per_family_metrics(y_true, y_pred, fam)
+    by_name = {row["family"]: row for row in fam_rows}
+    # DoS: two benign rows, one false positive.
+    assert by_name["DoS"]["attack_rows"] == 0
+    assert by_name["DoS"]["benign_rows"] == 2
+    assert by_name["DoS"]["benign_fp"] == 1
+    # PortScan: two malicious rows, both detected.
+    assert by_name["PortScan"]["attack_rows"] == 2
+    assert by_name["PortScan"]["attack_detected_tp"] == 2
+    assert by_name["PortScan"]["attack_missed_fn"] == 0
+    # Benign family bucket: one malicious row missed.
+    assert by_name["Benign"]["attack_rows"] == 1
+    assert by_name["Benign"]["attack_missed_fn"] == 1
+
+    missing = config.PROJECT_ROOT / "definitely_missing_artifact.npy"
+    try:
+        _require_file(missing, "Member X", "test artifact")
+        raise AssertionError("Expected missing artifact to raise.")
+    except FileNotFoundError as exc:
+        msg = str(exc)
+        assert "Member X" in msg
+        assert "definitely_missing_artifact.npy" in msg
+
+
 def _run_standalone() -> int:
     tests = [
         test_directory_structure_exists,
@@ -257,6 +327,8 @@ def _run_standalone() -> int:
         test_array_validation_and_tp_asr_helpers,
         test_sample_split_integrity,
         test_frozen_splits_integrity,
+        test_defenses_mask_and_restricted_wrapper,
+        test_master_benchmark_metric_helpers,
     ]
     passed = 0
     skipped = 0

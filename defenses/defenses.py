@@ -42,4 +42,9 @@ def train_restricted_feature_model(
 
 def build_hardened_ensemble(rf_model: Any, ann_model: Any, cnn_model: Any) -> Any:
     """Combine defended RF, ANN, and CNN checkpoints into a soft-voting ensemble."""
-    raise NotImplementedError("Member 1: implement hardened soft-voting ensemble.")
+    from models.wrappers import SoftVotingEnsemble
+
+    return SoftVotingEnsemble(
+        estimators=[("rf", rf_model), ("ann", ann_model), ("cnn", cnn_model)],
+        weights=[1.0, 1.0, 1.0],
+    )

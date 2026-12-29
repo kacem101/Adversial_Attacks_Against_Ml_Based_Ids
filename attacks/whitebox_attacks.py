@@ -214,7 +214,136 @@ def generate_whitebox_suite(
     return results
 
 
+def run_day3_baselines(
+         models_to_run: tuple[str, ...] = ("ann", "cnn"),
+         run_unconstrained : bool = True ,
+         run_constrained: bool = True,
+) -> dict[str, dict[str, float]] :
+    import json 
+    from models.wrappers import load_baseline_models , wrap_with_art
+
+    meta_path = config.CHECKPOINTS_DIR/"baseline_metadata.json"
+
+    with meta_path.open("r", encoding="utf-8") as handle:
+        meta = json.load(handle)
+
+
+    n_features = int(meta["n_features"])
+    clip_vals = tuple(meta["clip_values"])
+
+
+    X_test = np.load(config.FROZEN_SPLITS_DIR / "X_test.npy").astype(np.float32)
+    y_test = np.load(config.FROZEN_SPLITS_DIR / "y_test.npy")
+    X_mal = np.load(config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy").astype(np.float32)
+    y_mal = np.load(config.FROZEN_SPLITS_DIR / "y_test_mal_1k.npy")
+
+
+
+    projector = None
+    if run_constrained:
+        try:
+            cand = make_domain_projector()
+            _ = cand(X_mal[:2], X_mal[:2])
+            projector = cand
+        except NotImplementedError:
+            print(
+                "[DAY 3 NOTICE] domain_constraints.py is not merged yet (PR #3). "
+                "Running unconstrained attacks only for now."
+            )
+
+
+
+
+    raw_models = load_baseline_models()
+    all_results: dict[str, dict[str, float]] = {}
+
+    for key in models_to_run:
+        model = raw_models[key]
+        est_clipped = wrap_with_art(model, input_shape=(n_features,), clip_values=clip_vals)
+        est_deepfool = wrap_with_art(model, input_shape=(n_features,), clip_values=None)
+        model_name = f"{key}_baseline"
+
+        mask = build_mutable_mask_from_schema()
+        out_dir = config.GENERATED_ADV_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        model_results: dict[str, float] = {}
+
+
+
+        modes = []
+        if run_unconstrained:
+            modes.append("unconstrained")
+        if projector is not None:
+            modes.append("constrained")
+
+
+
+        idx_test = np.flatnonzero(true_positive_mask(est_clipped, X_test, y_test))
+        idx_mal = np.flatnonzero(true_positive_mask(est_deepfool, X_mal, y_mal))
+        np.save(out_dir / f"{model_name}_test_tp_idx.npy", idx_test)
+        np.save(out_dir / f"{model_name}_mal1k_tp_idx.npy", idx_mal)
+        X_tp, y_tp = X_test[idx_test], y_test[idx_test]
+        X_m_tp, y_m_tp = X_mal[idx_mal], y_mal[idx_mal]
+
+
+
+        modes = []
+        if run_unconstrained:
+            modes.append("unconstrained")
+        if projector is not None:
+            modes.append("constrained")
+
+        for method in ("fgsm", "pgd"):
+            for eps in config.EPSILONS:
+                for mode in modes:
+                    constrained = mode == "constrained"
+                    X_adv = run_whitebox_attack(
+                        est_clipped,
+                        X_tp,
+                        y_tp,
+                        method,
+                        eps,
+                        projector=projector if constrained else None,
+                        mutable_mask=mask if constrained else None,
+                    )
+
+                    name = f"{model_name}_{method}_eps{eps:.2f}_{mode}"
+                    np.save(out_dir / f"{name}.npy", X_adv)
+                    model_results[name] = attack_success_rate(est_clipped, X_tp, y_tp, X_adv)
+                    print(f"{name}: ASR={model_results[name]:.4f} (n={len(X_tp)})")
+
+
+        for mode in modes:
+            constrained = mode == "constrained"
+            X_adv = run_whitebox_attack(
+                est_deepfool,
+                X_m_tp,
+                y_m_tp,
+                "deepfool",
+                0.0,
+                projector=projector if constrained else None,
+            )
+            name = f"{model_name}_deepfool_{mode}"
+            np.save(out_dir / f"{name}.npy", X_adv)
+            model_results[name] = attack_success_rate(est_deepfool, X_m_tp, y_m_tp, X_adv)
+            print(f"{name}: ASR={model_results[name]:.4f} (n={len(X_m_tp)})")
+
+        all_results[model_name] = model_results
+
+    return all_results
+
+
+
+
+
+
 if __name__ == "__main__":
+    import sys
+
+    if "--run-day3" in sys.argv:
+        run_day3_baselines()
+        raise SystemExit(0)
+
     import tempfile
     import torch
     import torch.nn as nn

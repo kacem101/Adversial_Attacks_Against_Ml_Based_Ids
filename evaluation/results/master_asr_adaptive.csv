@@ -1,1 +1,319 @@
 model,source_model,evaluation_mode,attack_file,attack_name,scenario,subset,family,n_tp_family,clean_attack_recall,n_clean_tp,asr_tp_only
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DDoS,18818,0.9782728964441986,54948,0.0403337230311404
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS GoldenEye,1485,0.9710144927536232,54948,0.02558922558922559
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Hulk,20816,0.9857571214392804,54948,0.021139617565100414
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS slowloris,525,0.9891107078039928,54948,0.007619047619047619
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,FTP-Patator,682,0.684106614017769,54948,0.7551319648093842
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,PortScan,11381,0.9982409850483729,54948,0.06136263736263736
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,SSH-Patator,443,0.9200819672131147,54948,0.9954853273137697
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Web Attack � Brute Force,14,0.9213483146067416,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,ALL,54956,0.9767016142452987,54948,0.05268617602096528
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DDoS,18818,0.9782728964441986,54948,0.047188861728132636
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS GoldenEye,1485,0.9710144927536232,54948,0.012794612794612794
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Hulk,20816,0.9857571214392804,54948,0.021331795906601326
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS slowloris,525,0.9891107078039928,54948,0.005714285714285714
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,FTP-Patator,682,0.684106614017769,54948,0.20087976539589442
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,PortScan,11381,0.9982409850483729,54948,0.029010989010989013
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,SSH-Patator,443,0.9200819672131147,54948,0.9887133182844243
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Web Attack � Brute Force,14,0.9213483146067416,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,ALL,54956,0.9767016142452987,54948,0.04111159641843197
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DDoS,18818,0.9782728964441986,54948,0.06180252949303858
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS GoldenEye,1485,0.9710144927536232,54948,0.061952861952861954
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Hulk,20816,0.9857571214392804,54948,0.01715191697895647
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS slowloris,525,0.9891107078039928,54948,0.11619047619047619
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,FTP-Patator,682,0.684106614017769,54948,0.8870967741935484
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,PortScan,11381,0.9982409850483729,54948,0.03542857142857143
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,SSH-Patator,443,0.9200819672131147,54948,0.9864559819413092
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Web Attack � Brute Force,14,0.9213483146067416,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,ALL,54956,0.9767016142452987,54948,0.05674455849166485
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DDoS,18818,0.9782728964441986,54948,0.10325220533531725
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS GoldenEye,1485,0.9710144927536232,54948,0.026936026936026935
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Hulk,20816,0.9857571214392804,54948,0.021187662150475642
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS slowloris,525,0.9891107078039928,54948,0.005714285714285714
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,FTP-Patator,682,0.684106614017769,54948,0.04985337243401759
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,PortScan,11381,0.9982409850483729,54948,0.01520879120879121
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,SSH-Patator,443,0.9200819672131147,54948,0.871331828442438
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Web Attack � Brute Force,14,0.9213483146067416,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,ALL,54956,0.9767016142452987,54948,0.05496105408750091
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DDoS,18818,0.9782728964441986,54948,0.058560952279732174
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS GoldenEye,1485,0.9710144927536232,54948,0.1063973063973064
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Hulk,20816,0.9857571214392804,54948,0.014653598539444604
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,54948,0.0012626262626262627
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS slowloris,525,0.9891107078039928,54948,0.29333333333333333
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,FTP-Patator,682,0.684106614017769,54948,0.9237536656891495
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,PortScan,11381,0.9982409850483729,54948,0.14584615384615385
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,SSH-Patator,443,0.9200819672131147,54948,0.9932279909706546
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Web Attack � Brute Force,14,0.9213483146067416,54948,0.14285714285714285
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,ALL,54956,0.9767016142452987,54948,0.08100385819320084
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DDoS,18818,0.9782728964441986,54948,0.16245084493569986
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS GoldenEye,1485,0.9710144927536232,54948,0.05185185185185185
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Hulk,20816,0.9857571214392804,54948,0.015806668588450083
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS slowloris,525,0.9891107078039928,54948,0.05523809523809524
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,FTP-Patator,682,0.684106614017769,54948,0.8812316715542522
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,PortScan,11381,0.9982409850483729,54948,0.37204395604395607
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,SSH-Patator,443,0.9200819672131147,54948,0.7539503386004515
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Web Attack � Brute Force,14,0.9213483146067416,54948,0.0
+ann_adv,ann_adv,native,ann_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,ALL,54956,0.9767016142452987,54948,0.15758535342505642
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DDoS,19785,0.9982397022582106,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS GoldenEye,1457,0.9287964713295526,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Hulk,22664,0.999779522003704,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS slowloris,495,0.8911070780399274,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,FTP-Patator,690,0.6811451135241856,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Heartbleed,1,1.0,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,PortScan,12489,0.9976812984728552,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,SSH-Patator,451,0.9118852459016393,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Web Attack � Brute Force,236,0.9138576779026217,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Web Attack � XSS,48,0.9056603773584906,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,ALL,59108,0.9849226160758862,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DDoS,19785,0.9982397022582106,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS GoldenEye,1457,0.9287964713295526,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Hulk,22664,0.999779522003704,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS slowloris,495,0.8911070780399274,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,FTP-Patator,690,0.6811451135241856,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,PortScan,12489,0.9976812984728552,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,SSH-Patator,451,0.9118852459016393,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Web Attack � Brute Force,236,0.9138576779026217,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Web Attack � XSS,48,0.9056603773584906,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,ALL,59108,0.9849226160758862,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DDoS,19785,0.9982397022582106,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS GoldenEye,1457,0.9287964713295526,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Hulk,22664,0.999779522003704,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS slowloris,495,0.8911070780399274,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,FTP-Patator,690,0.6811451135241856,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Heartbleed,1,1.0,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,PortScan,12489,0.9976812984728552,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,SSH-Patator,451,0.9118852459016393,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Web Attack � Brute Force,236,0.9138576779026217,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Web Attack � XSS,48,0.9056603773584906,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,ALL,59108,0.9849226160758862,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DDoS,19785,0.9982397022582106,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS GoldenEye,1457,0.9287964713295526,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Hulk,22664,0.999779522003704,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS slowloris,495,0.8911070780399274,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,FTP-Patator,690,0.6811451135241856,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,PortScan,12489,0.9976812984728552,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,SSH-Patator,451,0.9118852459016393,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Web Attack � Brute Force,236,0.9138576779026217,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Web Attack � XSS,48,0.9056603773584906,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,ALL,59108,0.9849226160758862,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DDoS,19785,0.9982397022582106,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS GoldenEye,1457,0.9287964713295526,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Hulk,22664,0.999779522003704,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS slowloris,495,0.8911070780399274,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,FTP-Patator,690,0.6811451135241856,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Heartbleed,1,1.0,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,PortScan,12489,0.9976812984728552,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,SSH-Patator,451,0.9118852459016393,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Web Attack � Brute Force,236,0.9138576779026217,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Web Attack � XSS,48,0.9056603773584906,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,ALL,59108,0.9849226160758862,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DDoS,19785,0.9982397022582106,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS GoldenEye,1457,0.9287964713295526,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Hulk,22664,0.999779522003704,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Slowhttptest,792,0.9987389659520807,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS slowloris,495,0.8911070780399274,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,FTP-Patator,690,0.6811451135241856,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,PortScan,12489,0.9976812984728552,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,SSH-Patator,451,0.9118852459016393,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Web Attack � Brute Force,236,0.9138576779026217,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Web Attack � XSS,48,0.9056603773584906,59087,0.0
+ann_restricted,ann_restricted,native,ann_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,ALL,59108,0.9849226160758862,59087,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DDoS,12651,0.9646431625006286,34405,0.0009536676468250815
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS GoldenEye,750,0.8607435412728418,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Hulk,20198,0.972704824058559,34405,9.903441445902451e-05
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Slowhttptest,752,0.9596469104665826,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS slowloris,44,0.9401088929219601,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,FTP-Patator,1,0.6831194471865746,34405,1.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Heartbleed,1,1.0,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,PortScan,79,0.9776125369792916,34405,0.06329113924050633
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,ALL,34476,0.9510401065069063,34405,0.0005813108559802354
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DDoS,12651,0.9646431625006286,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS GoldenEye,750,0.8607435412728418,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Hulk,20198,0.972704824058559,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Slowhttptest,752,0.9596469104665826,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS slowloris,44,0.9401088929219601,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,FTP-Patator,1,0.6831194471865746,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,PortScan,79,0.9776125369792916,34405,0.06329113924050633
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,ALL,34476,0.9510401065069063,34405,0.00014532771399505885
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DDoS,12651,0.9646431625006286,34405,0.0009536676468250815
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS GoldenEye,750,0.8607435412728418,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Hulk,20198,0.972704824058559,34405,0.001138895766278782
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Slowhttptest,752,0.9596469104665826,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS slowloris,44,0.9401088929219601,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,FTP-Patator,1,0.6831194471865746,34405,1.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Heartbleed,1,1.0,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,PortScan,79,0.9776125369792916,34405,0.13924050632911392
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,ALL,34476,0.9510401065069063,34405,0.0013660805115535532
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DDoS,12651,0.9646431625006286,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS GoldenEye,750,0.8607435412728418,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Hulk,20198,0.972704824058559,34405,0.00039613765783609806
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Slowhttptest,752,0.9596469104665826,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS slowloris,44,0.9401088929219601,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,FTP-Patator,1,0.6831194471865746,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,PortScan,79,0.9776125369792916,34405,0.10126582278481013
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,ALL,34476,0.9510401065069063,34405,0.00046504868478418836
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DDoS,12651,0.9646431625006286,34405,0.0018278629897480728
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS GoldenEye,750,0.8607435412728418,34405,0.06
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Hulk,20198,0.972704824058559,34405,0.031691012626887845
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Slowhttptest,752,0.9596469104665826,34405,0.42686170212765956
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS slowloris,44,0.9401088929219601,34405,0.7045454545454546
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,FTP-Patator,1,0.6831194471865746,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Heartbleed,1,1.0,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,PortScan,79,0.9776125369792916,34405,0.4177215189873418
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,ALL,34476,0.9510401065069063,34405,0.03176863827931987
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DDoS,12651,0.9646431625006286,34405,0.00023841691170627038
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS GoldenEye,750,0.8607435412728418,34405,0.06133333333333333
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Hulk,20198,0.972704824058559,34405,0.0076751671205743995
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Slowhttptest,752,0.9596469104665826,34405,0.8125
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS slowloris,44,0.9401088929219601,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,FTP-Patator,1,0.6831194471865746,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,34405,0.0
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,PortScan,79,0.9776125369792916,34405,0.13924050632911392
+cnn_adv,cnn_adv,native,cnn_adv_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,ALL,34476,0.9510401065069063,34405,0.02400813835198372
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Bot,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DDoS,19766,0.9937132223507519,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS GoldenEye,1443,0.8840579710144928,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Hulk,22604,0.9960313960666726,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Slowhttptest,769,0.969735182849937,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS slowloris,487,0.8838475499092558,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,FTP-Patator,690,0.5824284304047384,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Heartbleed,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,PortScan,12348,0.9872871192132406,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,SSH-Patator,8,0.01639344262295082,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Web Attack � XSS,3,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,ALL,58120,0.9644033949076385,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Bot,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DDoS,19766,0.9937132223507519,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS GoldenEye,1443,0.8840579710144928,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Hulk,22604,0.9960313960666726,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Slowhttptest,769,0.969735182849937,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS slowloris,487,0.8838475499092558,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,FTP-Patator,690,0.5824284304047384,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Heartbleed,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,PortScan,12348,0.9872871192132406,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,SSH-Patator,8,0.01639344262295082,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Web Attack � XSS,3,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,ALL,58120,0.9644033949076385,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Bot,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DDoS,19766,0.9937132223507519,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS GoldenEye,1443,0.8840579710144928,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Hulk,22604,0.9960313960666726,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Slowhttptest,769,0.969735182849937,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS slowloris,487,0.8838475499092558,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,FTP-Patator,690,0.5824284304047384,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Heartbleed,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,PortScan,12348,0.9872871192132406,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,SSH-Patator,8,0.01639344262295082,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Web Attack � XSS,3,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,ALL,58120,0.9644033949076385,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Bot,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DDoS,19766,0.9937132223507519,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS GoldenEye,1443,0.8840579710144928,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Hulk,22604,0.9960313960666726,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Slowhttptest,769,0.969735182849937,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS slowloris,487,0.8838475499092558,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,FTP-Patator,690,0.5824284304047384,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Heartbleed,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,PortScan,12348,0.9872871192132406,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,SSH-Patator,8,0.01639344262295082,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Web Attack � XSS,3,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,ALL,58120,0.9644033949076385,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Bot,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DDoS,19766,0.9937132223507519,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS GoldenEye,1443,0.8840579710144928,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Hulk,22604,0.9960313960666726,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Slowhttptest,769,0.969735182849937,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS slowloris,487,0.8838475499092558,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,FTP-Patator,690,0.5824284304047384,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Heartbleed,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,PortScan,12348,0.9872871192132406,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,SSH-Patator,8,0.01639344262295082,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Web Attack � XSS,3,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,ALL,58120,0.9644033949076385,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Bot,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DDoS,19766,0.9937132223507519,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS GoldenEye,1443,0.8840579710144928,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Hulk,22604,0.9960313960666726,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Slowhttptest,769,0.969735182849937,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS slowloris,487,0.8838475499092558,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,FTP-Patator,690,0.5824284304047384,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Heartbleed,1,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,PortScan,12348,0.9872871192132406,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,SSH-Patator,8,0.01639344262295082,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Web Attack � XSS,3,0.0,57940,0.0
+cnn_restricted,cnn_restricted,native,cnn_restricted_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,ALL,58120,0.9644033949076385,57940,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DDoS,18664,0.9982397022582106,52670,0.0315580797256751
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS GoldenEye,1316,0.9710144927536232,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Hulk,20378,0.994311667695564,52670,0.00014721758759446462
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS Slowhttptest,769,0.9987389659520807,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,DoS slowloris,482,0.9891107078039928,52670,0.1970954356846473
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,FTP-Patator,682,0.6831194471865746,52670,0.004398826979472141
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,Heartbleed,1,1.0,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,PortScan,9947,0.9997601343247782,52670,0.011360209108273851
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,SSH-Patator,431,0.9200819672131147,52670,0.9767981438515081
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive.npy,pgd_eps0.05_adaptive,adaptive,test,ALL,52670,0.9875353636212348,52670,0.02323903550408202
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DDoS,18664,0.9982397022582106,52670,0.03257608229747107
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS GoldenEye,1316,0.9710144927536232,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Hulk,20378,0.994311667695564,52670,9.814505839630975e-05
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS Slowhttptest,769,0.9987389659520807,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,DoS slowloris,482,0.9891107078039928,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,FTP-Patator,682,0.6831194471865746,52670,0.017595307917888565
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,PortScan,9947,0.9997601343247782,52670,0.0032170503669448074
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,SSH-Patator,431,0.9200819672131147,52670,1.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.05_adaptive_inloop.npy,pgd_eps0.05_adaptive_inloop,adaptive,test,ALL,52670,0.9875353636212348,52670,0.020599962027719763
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DDoS,18664,0.9982397022582106,52670,0.03557651093013288
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS GoldenEye,1316,0.9710144927536232,52670,0.003799392097264438
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Hulk,20378,0.994311667695564,52670,0.000392580233585239
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS Slowhttptest,769,0.9987389659520807,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,DoS slowloris,482,0.9891107078039928,52670,0.13070539419087138
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,FTP-Patator,682,0.6831194471865746,52670,0.002932551319648094
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,Heartbleed,1,1.0,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,PortScan,9947,0.9997601343247782,52670,0.013370865587614356
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,SSH-Patator,431,0.9200819672131147,52670,0.951276102088167
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive.npy,pgd_eps0.10_adaptive,adaptive,test,ALL,52670,0.9875353636212348,52670,0.024397190051262577
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DDoS,18664,0.9982397022582106,52670,0.054704243463351905
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS GoldenEye,1316,0.9710144927536232,52670,0.0007598784194528875
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Hulk,20378,0.994311667695564,52670,9.814505839630975e-05
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS Slowhttptest,769,0.9987389659520807,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,DoS slowloris,482,0.9891107078039928,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,FTP-Patator,682,0.6831194471865746,52670,0.02346041055718475
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,PortScan,9947,0.9997601343247782,52670,0.003116517542977782
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,SSH-Patator,431,0.9200819672131147,52670,0.7633410672853829
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.10_adaptive_inloop.npy,pgd_eps0.10_adaptive_inloop,adaptive,test,ALL,52670,0.9875353636212348,52670,0.026580596164799696
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DDoS,18664,0.9982397022582106,52670,0.07811830261465924
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS GoldenEye,1316,0.9710144927536232,52670,0.07674772036474165
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Hulk,20378,0.994311667695564,52670,0.000392580233585239
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS Slowhttptest,769,0.9987389659520807,52670,0.0013003901170351106
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,DoS slowloris,482,0.9891107078039928,52670,0.2572614107883817
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,FTP-Patator,682,0.6831194471865746,52670,0.20234604105571846
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,Heartbleed,1,1.0,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,PortScan,9947,0.9997601343247782,52670,0.0434301799537549
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,SSH-Patator,431,0.9200819672131147,52670,0.9489559164733179
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive.npy,pgd_eps0.20_adaptive,adaptive,test,ALL,52670,0.9875353636212348,52670,0.05071198025441428
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DDoS,18664,0.9982397022582106,52670,0.013716245177882554
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS GoldenEye,1316,0.9710144927536232,52670,0.003799392097264438
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Hulk,20378,0.994311667695564,52670,0.0005888703503778585
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS Slowhttptest,769,0.9987389659520807,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,DoS slowloris,482,0.9891107078039928,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,FTP-Patator,682,0.6831194471865746,52670,0.27419354838709675
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,Heartbleed,1,1.0,52670,0.0
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,PortScan,9947,0.9997601343247782,52670,0.013772996883482456
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,SSH-Patator,431,0.9200819672131147,52670,0.988399071925754
+ensemble_hardened,ensemble_hardened,native,ensemble_hardened_pgd_eps0.20_adaptive_inloop.npy,pgd_eps0.20_adaptive_inloop,adaptive,test,ALL,52670,0.9875353636212348,52670,0.019422821340421493

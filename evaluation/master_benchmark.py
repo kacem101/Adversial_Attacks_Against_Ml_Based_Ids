@@ -403,7 +403,11 @@ def _evaluate_sidecar_adversarial_set(
         pred_clean_tp, _ = _predict_labels_and_scores(model, X_orig)
         pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
         asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
-        n_tp = int(np.sum((y_tp == 1) & (pred_clean_tp == 1)))
+        mal_mask = y_tp == 1
+        clean_attack_recall = (
+            float(np.mean(pred_clean_tp[mal_mask] == 1)) if np.any(mal_mask) else 0.0
+        )
+        n_tp = int(np.sum(mal_mask & (pred_clean_tp == 1)))
         rows.append(
             {
                 "model": target_model_name,
@@ -415,6 +419,8 @@ def _evaluate_sidecar_adversarial_set(
                 "subset": subset_name,
                 "family": "ALL",
                 "n_tp_family": n_tp,
+                "clean_attack_recall": float(clean_attack_recall),
+                "n_clean_tp": n_tp,
                 "asr_tp_only": float(asr),
             }
         )
@@ -870,6 +876,11 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
     _write_csv(config.RESULTS_DIR / "master_asr_transfer.csv", transfer_rows, asr_fields)
     _write_csv(config.RESULTS_DIR / "master_asr_adaptive.csv", adaptive_rows, asr_fields)
     _write_csv(config.RESULTS_DIR / "master_asr_blackbox.csv", blackbox_rows, asr_fields)
+    # Keep IDSGAN (X_val go/no-go) unmistakably separate from X_test black-box rows.
+    blackbox_val_rows = [r for r in blackbox_rows if r.get("subset") == "val_malicious"]
+    blackbox_test_rows = [r for r in blackbox_rows if r.get("subset") != "val_malicious"]
+    _write_csv(config.RESULTS_DIR / "master_asr_blackbox_val.csv", blackbox_val_rows, asr_fields)
+    _write_csv(config.RESULTS_DIR / "master_asr_blackbox_test.csv", blackbox_test_rows, asr_fields)
 
     _plot_clean_metrics(clean_rows, config.RESULTS_DIR / "master_clean_metrics.png")
     _plot_asr(asr_rows, config.RESULTS_DIR / "master_asr_tp_only.png")
@@ -897,6 +908,8 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
             "asr_transfer_csv": str(config.RESULTS_DIR / "master_asr_transfer.csv"),
             "asr_adaptive_csv": str(config.RESULTS_DIR / "master_asr_adaptive.csv"),
             "asr_blackbox_csv": str(config.RESULTS_DIR / "master_asr_blackbox.csv"),
+            "asr_blackbox_val_csv": str(config.RESULTS_DIR / "master_asr_blackbox_val.csv"),
+            "asr_blackbox_test_csv": str(config.RESULTS_DIR / "master_asr_blackbox_test.csv"),
             "clean_plot": str(config.RESULTS_DIR / "master_clean_metrics.png"),
             "asr_plot": str(config.RESULTS_DIR / "master_asr_tp_only.png"),
             "epsilon_asr_plot": str(config.RESULTS_DIR / "master_epsilon_asr_curves.png"),

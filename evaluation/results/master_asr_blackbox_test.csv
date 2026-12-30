@@ -1,0 +1,16 @@
+model,source_model,evaluation_mode,attack_file,attack_name,scenario,subset,family,n_tp_family,clean_attack_recall,n_clean_tp,asr_tp_only
+ensemble_baseline,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59712,0.9937094358462306,59712,0.2895565380493033
+ensemble_hardened,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59341,0.9875353636212348,59341,0.005864410778382569
+ann_restricted,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59184,0.9849226160758862,59184,0.0
+cnn_restricted,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,57951,0.9644033949076385,57951,0.0
+rf_restricted,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59990,0.99833582958895,59990,0.0
+ann_baseline,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59182,0.9848893326676652,59182,0.29296069750937787
+cnn_baseline,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,56873,0.9464636378765185,56873,0.19292106975190337
+rf_baseline,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59918,0.9971376268929938,59918,0.4282018758970593
+ann_adv,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,58690,0.9767016142452987,58690,0.01765207019935253
+cnn_adv,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,57148,0.9510401065069063,57148,0.10138587527122558
+rf_adv,shadow_surrogate,transfer,surrogate_transfer.npy,surrogate_transfer,blackbox_transfer,test,ALL,59895,0.9967548676984523,59895,0.0
+ann_baseline,zoo_ann,native,zoo_ann.npy,zoo,blackbox_zoo,test_mal_1k,ALL,984,0.984,984,0.007113821138211382
+cnn_baseline,zoo_cnn,native,zoo_cnn.npy,zoo,blackbox_zoo,test_mal_1k,ALL,944,0.944,944,0.001059322033898305
+ensemble_baseline,zoo_ensemble,native,zoo_ensemble.npy,zoo,blackbox_zoo,test_mal_1k,ALL,994,0.994,994,0.007042253521126761
+rf_baseline,zoo_rf,native,zoo_rf.npy,zoo,blackbox_zoo,test_mal_1k,ALL,996,0.996,996,0.004016064257028112

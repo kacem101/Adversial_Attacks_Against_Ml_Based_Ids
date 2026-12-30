@@ -106,24 +106,41 @@ class RestrictedFeatureClassifier:
         self.model.fit(X_masked, y_arr, **kwargs)
         return self
 
+    def _torch_device(self) -> Any:
+        import torch
+
+        try:
+            return next(self.model.parameters()).device
+        except StopIteration:
+            return torch.device("cpu")
+
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         X_masked = self._mask(X)
         # Torch nn.Module support (restricted ANN/CNN).
         try:
             import torch
 
-            if isinstance(self.model, torch.nn.Module):
-                self.model.eval()
-                with torch.no_grad():
-                    logits = self.model(torch.from_numpy(X_masked.astype(np.float32)))
-                if logits.ndim == 1:
-                    p1 = torch.sigmoid(logits)
-                    probs = torch.stack([1.0 - p1, p1], dim=1)
-                else:
-                    probs = torch.softmax(logits[:, :2], dim=1)
-                return probs.cpu().numpy().astype(np.float64)
+            is_torch = isinstance(self.model, torch.nn.Module)
         except Exception:
-            pass
+            is_torch = False
+
+        if is_torch:
+            import torch
+
+            self.model.eval()
+            device = self._torch_device()
+            chunks: list[np.ndarray] = []
+            with torch.no_grad():
+                for start in range(0, len(X_masked), 8192):
+                    batch = torch.from_numpy(X_masked[start : start + 8192].astype(np.float32)).to(device)
+                    logits = self.model(batch)
+                    if logits.ndim == 1:
+                        p1 = torch.sigmoid(logits)
+                        probs = torch.stack([1.0 - p1, p1], dim=1)
+                    else:
+                        probs = torch.softmax(logits[:, :2], dim=1)
+                    chunks.append(probs.detach().cpu().numpy().astype(np.float64))
+            return np.concatenate(chunks, axis=0)
 
         if not hasattr(self.model, "predict_proba"):
             raise TypeError(f"Wrapped model of type {type(self.model).__name__} has no predict_proba().")
@@ -131,26 +148,20 @@ class RestrictedFeatureClassifier:
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         X_masked = self._mask(X)
-        # Torch nn.Module support.
         try:
             import torch
 
-            if isinstance(self.model, torch.nn.Module):
-                self.model.eval()
-                with torch.no_grad():
-                    logits = self.model(torch.from_numpy(X_masked.astype(np.float32)))
-                if logits.ndim == 1:
-                    p1 = torch.sigmoid(logits)
-                    probs = torch.stack([1.0 - p1, p1], dim=1)
-                else:
-                    probs = torch.softmax(logits[:, :2], dim=1)
-                return np.argmax(probs.cpu().numpy(), axis=1)
+            is_torch = isinstance(self.model, torch.nn.Module)
         except Exception:
-            pass
+            is_torch = False
+
+        if is_torch:
+            probs = self.predict_proba(X_masked)
+            return np.argmax(probs, axis=1)
 
         if hasattr(self.model, "predict"):
             return np.asarray(self.model.predict(X_masked))
-        probs = self.predict_proba(X)
+        probs = self.predict_proba(X_masked)
         return np.argmax(probs, axis=1)
 
 

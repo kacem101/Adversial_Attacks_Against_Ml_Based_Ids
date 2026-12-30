@@ -505,3 +505,66 @@ def test_day2_whitebox_projector_integration() -> None:
     assert X_adv_proj.shape == X_batch.shape
     assert np.isfinite(X_adv_proj).all()
     assert report["overall_pass_rate"] == pytest.approx(1.0)
+
+
+def test_day3_audit_attacks_filename_parsing_and_alignment(tmp_path: Path) -> None:
+    """Verify audit_attacks maps deepfool/zoo to mal1k TP indices and runs end-to-end."""
+    from constraints import audit_attacks
+
+    df_meta = audit_attacks.parse_attack_filename("ann_baseline_deepfool_constrained.npy")
+    assert df_meta["model"] == "ann_baseline"
+    assert df_meta["method"] == "deepfool"
+    assert df_meta["epsilon"] is None
+    assert df_meta["mode"] == "constrained"
+    assert df_meta["subset"] == "mal1k"
+
+    pgd_meta = audit_attacks.parse_attack_filename("cnn_baseline_pgd_eps0.10_unconstrained.npy")
+    assert pgd_meta["model"] == "cnn_baseline"
+    assert pgd_meta["method"] == "pgd"
+    assert pgd_meta["epsilon"] == pytest.approx(0.10)
+    assert pgd_meta["mode"] == "unconstrained"
+    assert pgd_meta["subset"] == "test"
+
+    # Build a self-contained mini splits/adv/schema/scaler directory.
+    X_adv_s, X_orig_s, scaler, schema = _make_mini_frozen_fixture()
+    splits_dir = tmp_path / "splits"
+    adv_dir = tmp_path / "adv"
+    splits_dir.mkdir()
+    adv_dir.mkdir()
+    scaler_path = tmp_path / "scaler.joblib"
+    schema_path = tmp_path / "schema.json"
+    joblib.dump(scaler, scaler_path)
+    schema_path.write_text(json.dumps(schema), encoding="utf-8")
+
+    np.save(splits_dir / "X_test.npy", X_orig_s.astype(np.float32))
+    np.save(splits_dir / "y_test.npy", np.array([1, 1], dtype=np.int64))
+    np.save(splits_dir / "X_test_mal_1k.npy", X_orig_s.astype(np.float32))
+    np.save(splits_dir / "y_test_mal_1k.npy", np.array([1, 1], dtype=np.int64))
+
+    np.save(adv_dir / "dummy_test_tp_idx.npy", np.array([0, 1], dtype=np.int64))
+    np.save(adv_dir / "dummy_mal1k_tp_idx.npy", np.array([0, 1], dtype=np.int64))
+    np.save(adv_dir / "dummy_pgd_eps0.10_unconstrained.npy", X_adv_s.astype(np.float32))
+    X_proj = domain_constraints.project_adversarial_examples(X_adv_s, X_orig_s, scaler, schema)
+    np.save(adv_dir / "dummy_deepfool_constrained.npy", X_proj.astype(np.float32))
+
+    files = audit_attacks.discover_attack_files(adv_dir)
+    assert [p.name for p in files] == [
+        "dummy_deepfool_constrained.npy",
+        "dummy_pgd_eps0.10_unconstrained.npy",
+    ]
+
+    summary_df, epsilon_df, full_report = audit_attacks.audit_attack_directory(
+        adv_dir=adv_dir,
+        splits_dir=splits_dir,
+        scaler_path=scaler_path,
+        schema_path=schema_path,
+        compute_asr=False,
+        key_features=("Flow Duration", "Total Fwd Packets", "Flow Bytes/s"),
+    )
+    assert full_report["n_attack_files"] == 2
+    by_file = summary_df.set_index("attack_file")
+    assert by_file.loc["dummy_deepfool_constrained.npy", "subset"] == "mal1k"
+    assert by_file.loc["dummy_deepfool_constrained.npy", "overall_pass_rate"] == pytest.approx(1.0)
+    assert by_file.loc["dummy_pgd_eps0.10_unconstrained.npy", "subset"] == "test"
+    assert by_file.loc["dummy_pgd_eps0.10_unconstrained.npy", "overall_pass_rate"] == pytest.approx(0.5)
+    assert len(epsilon_df) == 6

@@ -263,6 +263,21 @@ def _try_load_model(
                 ],
                 weights=[1.0, 1.0, 1.0],
             )
+        if model_name == "ensemble_hardened":
+            from defenses.defenses import build_hardened_ensemble
+
+            rf_adv = joblib.load(config.HARDENED_MODELS_DIR / "rf_adv.joblib")
+            ann_adv = load_torch_model(
+                config.HARDENED_MODELS_DIR / "ann_adv.pt",
+                build_ann_classifier,
+                input_dim=n_features,
+            )
+            cnn_adv = load_torch_model(
+                config.HARDENED_MODELS_DIR / "cnn_adv.pt",
+                build_cnn_classifier,
+                input_dim=n_features,
+            )
+            return build_hardened_ensemble(rf_adv, ann_adv, cnn_adv)
         for root in (config.CHECKPOINTS_DIR, config.HARDENED_MODELS_DIR):
             pt_path = root / f"{model_name}.pt"
             if pt_path.exists():
@@ -470,7 +485,7 @@ def save_audit_plots(
         fig.savefig(pass_plot, dpi=160)
         plt.close(fig)
 
-    # Plot 2: Empirical median raw-unit deltas for PGD (constrained vs unconstrained) across ε
+    # Plot 2: Empirical median raw-unit deltas for constrained PGD across ε
     pgd = epsilon_df[
         (epsilon_df["method"] == "pgd")
         & (epsilon_df["mode"] == "constrained")
@@ -527,6 +542,65 @@ def save_audit_plots(
         fig.tight_layout()
         fig.savefig(eps_plot, dpi=160)
         plt.close(fig)
+
+    # Plot 3: Day-5 Adaptive Post-Hoc vs In-Loop L-inf PGD-20 (ASR & p95 scaled L-inf overshoot)
+    day5 = summary_df[summary_df["mode"].isin(["adaptive", "adaptive_inloop"])].copy()
+    if not day5.empty:
+        day5_plot = out_dir / "m4_day5_adaptive_inloop_audit.png"
+        day5["label"] = day5.apply(
+            lambda r: (
+                f"{str(r['model']).replace('ensemble_hardened', 'ens_hard')}\n"
+                + (f"ε={r['epsilon']:.2f}" if pd.notna(r["epsilon"]) else "")
+            ),
+            axis=1,
+        )
+        labels = list(dict.fromkeys(day5["label"].tolist()))
+        x = np.arange(len(labels))
+        w = 0.36
+        def _vals(mode_name: str, col: str, scale: float = 1.0) -> list[float]:
+            out: list[float] = []
+            for lbl in labels:
+                sub = day5[(day5["label"] == lbl) & (day5["mode"] == mode_name)]
+                if not sub.empty and pd.notna(sub[col].iloc[0]):
+                    out.append(float(sub[col].iloc[0]) * scale)
+                else:
+                    out.append(0.0)
+            return out
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(max(13.0, len(labels) * 0.9), 4.9), dpi=160)
+        ax1.bar(x - w / 2, _vals("adaptive", "asr_tp_only", 100.0), width=w, color="#D97706", label="Adaptive Post-Hoc")
+        ax1.bar(x + w / 2, _vals("adaptive_inloop", "asr_tp_only", 100.0), width=w, color="#2563EB", label="Adaptive In-Loop L∞")
+        ax1.set_xticks(x)
+        ax1.set_xticklabels(labels, fontsize=6.5, rotation=30, ha="right")
+        ax1.set_ylim(0, 29.5)
+        ax1.set_ylabel("TP-Only ASR (%)")
+        ax1.set_title("Day-5 Adaptive PGD-20: Post-Hoc vs. In-Loop ASR")
+        ax1.grid(axis="y", color="#E2E8F0", linestyle="--", linewidth=0.7)
+        ax1.set_axisbelow(True)
+        ax1.spines["top"].set_visible(False)
+        ax1.spines["right"].set_visible(False)
+        ax1.legend(loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=True, facecolor="#F8FAFC", fontsize=8)
+
+        post_p95 = np.maximum(_vals("adaptive", "p95_linf_scaled", 1.0), 1e-3)
+        inloop_p95 = np.maximum(_vals("adaptive_inloop", "p95_linf_scaled", 1.0), 1e-3)
+        ax2.bar(x - w / 2, post_p95, width=w, color="#D97706", label="Adaptive Post-Hoc")
+        ax2.bar(x + w / 2, inloop_p95, width=w, color="#2563EB", label="Adaptive In-Loop L∞")
+        ax2.set_yscale("log")
+        ax2.set_ylim(2e-3, 350)
+        ax2.set_xticks(x)
+        ax2.set_xticklabels(labels, fontsize=6.5, rotation=30, ha="right")
+        ax2.set_ylabel("Empirical p95 Scaled L∞ (σ, log scale)")
+        ax2.set_title("Day-5 Adaptive PGD-20: Perturbation Overshoot (p95 L∞)")
+        ax2.grid(axis="y", color="#E2E8F0", linestyle="--", linewidth=0.7)
+        ax2.set_axisbelow(True)
+        ax2.spines["top"].set_visible(False)
+        ax2.spines["right"].set_visible(False)
+        ax2.legend(loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=True, facecolor="#F8FAFC", fontsize=8)
+
+        fig.tight_layout()
+        fig.savefig(day5_plot, dpi=160)
+        plt.close(fig)
+        print(f"[audit_attacks] wrote {day5_plot}")
 
     return pass_plot, eps_plot
 

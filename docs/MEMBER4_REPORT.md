@@ -2,7 +2,7 @@
 
 **Owner:** Member 4 (Domain-Constraint & Realism Lead)  
 **Modules:** [feature_schema.json](../constraints/feature_schema.json), [schema_audit.py](../constraints/schema_audit.py), [domain_constraints.py](../constraints/domain_constraints.py), [realism_auditor.py](../constraints/realism_auditor.py), [audit_attacks.py](../constraints/audit_attacks.py)  
-**Artifacts:** [m4_realism_audit_summary.csv](../evaluation/results/m4_realism_audit_summary.csv), [m4_epsilon_translation_table.csv](../evaluation/results/m4_epsilon_translation_table.csv), [m4_realism_audit_report.json](../evaluation/results/m4_realism_audit_report.json), [m4_realism_pass_rates.png](../evaluation/results/m4_realism_pass_rates.png), [m4_epsilon_raw_deltas.png](../evaluation/results/m4_epsilon_raw_deltas.png)
+**Artifacts:** [m4_realism_audit_summary.csv](../evaluation/results/m4_realism_audit_summary.csv) (`77` rows: `64` attack files + `13` clean baselines), [m4_epsilon_translation_table.csv](../evaluation/results/m4_epsilon_translation_table.csv) (`960` rows), [m4_realism_audit_report.json](../evaluation/results/m4_realism_audit_report.json), [m4_realism_pass_rates.png](../evaluation/results/m4_realism_pass_rates.png), [m4_epsilon_raw_deltas.png](../evaluation/results/m4_epsilon_raw_deltas.png), [m4_day5_adaptive_inloop_audit.png](../evaluation/results/m4_day5_adaptive_inloop_audit.png)
 
 ---
 
@@ -67,8 +67,48 @@ Full per-feature table exported in `evaluation/results/m4_epsilon_translation_ta
 > **Key Scientific Finding — Nonlinear Rate-Cascade Amplification:**  
 > Even at `ε = 0.05`, subtracting `0.05 × 35.1 s = 1.75 s` drives short flows negative, clipping `Flow Duration` to `0 µs` (divisor floored to `1 µs`). Dividing payload bytes by `1e-6 s` explodes `Flow Bytes/s` up to `2.071 GB/s` (**`+77.84σ`**, **1,556× the nominal `ε = 0.05` budget**!). Similarly, clipping `Total Fwd Packets` to `1` jumps `Down/Up Ratio` by up to `+70.6σ` and `Fwd Packet Length Mean` by `+27.8σ`. This explains why `ann_baseline` `FGSM ε=0.05` constrained ASR (**`52.2%`**) exceeds unconstrained ASR (**`26.0%`**) — a concrete empirical demonstration of the nonlinear cascade effects warned about in the NIDS literature.
 
-## 4.5 Limitations & Day-4/5 Audit Readiness
+## 4.5 Day-4 & Day-5 Audits: Black-Box (M3) & Adaptive White-Box (M2)
+
+All `6` Member 3 sidecar sets (`idsgan`, `surrogate_transfer`, `zoo_{rf,ann,cnn,ensemble}`) and all `30` Member 2 Day-5 adaptive/in-loop PGD-20 sets (`ann_adv`, `cnn_adv`, `ann_restricted`, `cnn_restricted`, `ensemble_hardened`) were audited with exact `0.0` immutable drift across every single file.
+
+### 4.5.1 Member 3 Black-Box & Generative Audit (`blackbox_constrained`)
+
+| Attack File | Split (`n`) | Overall Pass | Derived Pass | Immut. Drift | Med / p95 / Max `L∞` (`σ`) | Target ASR (TP-only) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `idsgan.npy` | `val` (`61,619`) | **`100.0%`** | `100.0%` | `0.0` | `7.51 / 77.84 / 77.84` | *(see M3 Table 3.5)* |
+| `surrogate_transfer.npy` | `test` (`60,090`) | **`100.0%`** | `100.0%` | `0.0` | `7.65 / 77.83 / 117.24` | *(see M3 Table 3.3)* |
+| `zoo_rf.npy` | `mal1k` (`1,000`) | **`100.0%`** | `100.0%` | `0.0` | `1.19e-7 / 0.006 / 25.78` | `0.40%` |
+| `zoo_ann.npy` | `mal1k` (`1,000`) | `99.9%` | `99.9%` | `0.0` | `1.19e-7 / 0.008 / 25.78` | `0.71%` |
+| `zoo_cnn.npy` | `mal1k` (`1,000`) | `99.9%` | `99.9%` | `0.0` | `1.19e-7 / 0.006 / 25.78` | `0.11%` |
+| `zoo_ensemble.npy` | `mal1k` (`1,000`) | `99.9%` | `99.9%` | `0.0` | `1.19e-7 / 0.007 / 25.78` | `0.70%` |
+
+- **Root cause of `99.9%` on `zoo_{ann,cnn,ensemble}` (1/1,000 row):** Row `650` has `orig_dur_us = raw_dur_us = 32.94693 µs` (float32-quantized `32 µs` flow). Recomputing integer `32 µs` rates yields `62,500.0` pkt/s versus `60,606.06` pkt/s from the float32-decoded duration (`rel = 0.031250034 = 1/32`). This is a pure `float32` quantization artifact on a `32 µs` flow, not an attack bug.
+- **Note on `idsgan.npy` split origin:** `idsgan.npy` originates from **`X_val`** (`61,619` malicious rows), kept strictly separate from `X_test` in both `audit_attacks.py` (`subset=val`) and `master_benchmark.py` (`subset=val_malicious`, `scenario=blackbox_val`).
+
+### 4.5.2 Member 2 Day-5 Adaptive PGD-20 Audit (`adaptive` vs. `adaptive_inloop`)
+
+Every one of the `30` Day-5 adaptive files achieves **`100.0%` overall realism pass rate**, **`100.0%` derived-rate consistency**, and **`0.0` immutable drift** (`m4_day5_adaptive_inloop_audit.png`):
+
+| Defended Target (`n_TP`) | `ε` | Post-Hoc ASR | In-Loop ASR | Post-Hoc med / p95 `L∞` | In-Loop med / p95 `L∞` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `ann_adv` (`54,956`) | `0.05` | `4.24%` | `3.12%` | `7.06 / 77.83σ` | `7.06 / 77.83σ` |
+| `ann_adv` (`54,956`) | `0.10` | `3.69%` | `5.61%` | `7.76 / 77.82σ` | `7.06 / 77.83σ` |
+| `ann_adv` (`54,956`) | `0.20` | `8.50%` | **`24.24%`** | `12.50 / 77.83σ` | `12.53 / 77.84σ` |
+| `cnn_adv` (`34,476`) | `0.05` | `1.17%` | `0.38%` | `1.41 / 77.84σ` | `1.41 / 77.84σ` |
+| `cnn_adv` (`34,476`) | `0.10` | `2.53%` | `2.29%` | `1.41 / 77.84σ` | `1.41 / 77.84σ` |
+| `cnn_adv` (`34,476`) | `0.20` | `4.35%` | `3.57%` | `1.41 / 77.84σ` | `1.41 / 77.84σ` |
+| `ann_restricted` (`59,108`) | `0.05–0.20` | `0.00%` | `0.00%` | `1.55–5.25 / 77.82–77.83σ` | `1.19e-7 / 0.006σ` |
+| `cnn_restricted` (`58,120`) | `0.05–0.20` | `0.00%` | `0.00%` | `1.57–5.21 / 77.82–77.83σ` | `1.19e-7 / 0.006σ` |
+| **`ensemble_hardened` (true 3-model soft-vote, `52,670`)** | `0.05` | `2.12%` | `2.22%` | `1.41 / 77.83σ` | `1.41 / 77.83σ` |
+| **`ensemble_hardened` (true 3-model soft-vote, `52,670`)** | `0.10` | `3.01%` | `3.28%` | `1.41 / 77.83σ` | `1.41 / 77.83σ` |
+| **`ensemble_hardened` (true 3-model soft-vote, `52,670`)** | `0.20` | `8.95%` | **`12.46%`** | `2.83 / 77.83σ` | `1.41 / 77.84σ` |
+
+- **True 3-model ensemble vs. 2-model surrogate:** Against M2's `DifferentiableSubEnsemble(ann_adv, cnn_adv)` surrogate, in-loop `ε=0.20` reached `21.95%`. Evaluating the **same** attacks on the true 3-model `ensemble_hardened` (`rf_adv + ann_adv + cnn_adv`) drops ASR to **`12.46%`** (and post-hoc `13.52% → 8.95%`), demonstrating the protective benefit of heterogeneous model diversity.
+- **Why in-loop `p95 L∞` still reaches `77.83σ`:** Although `run_inloop_projected_pgd` clips intermediate steps to `X_orig ± ε`, its final step calls `projector(X_cur, X_orig)` without post-clipping derived rates (`attacks/whitebox_attacks.py:362-363`). Short flows clamped to `1 µs` therefore still exhibit the `2.071 GB/s` (`~77.8σ`) rate cascade — while maintaining `100.0%` formula consistency.
+- **Why `ann_restricted`/`cnn_restricted` show `77.8σ` (post-hoc) vs `0.006σ` (in-loop):** Both achieve `0.00%` ASR because all `24` kept features are immutable (`0` attacker degrees of freedom). Post-hoc PGD uses `num_random_init=1` on unused mutable columns (which projection clamps into rate spikes), whereas in-loop PGD uses `num_random_init=0` and receives zero gradient, leaving flows nearly unchanged (except `max = 25.78σ` repairing a pre-existing negative-artifact clean flow).
+
+## 4.6 Limitations
 
 - **Necessary, not sufficient:** `100.0%` pass rate proves semantic and formula consistency with CICFlowMeter, *not* full packet-level PCAP replayability (TCP checksums, MTU limits, exploit survival).
-- **Post-hoc vs. in-loop projection:** Day-3 attacks apply projection once after PGD generation; Day-5 adaptive evaluations should explicitly document whether projection runs post-hoc or per step, and whether derived recomputation is L∞-budgeted.
-- **Reusable Day-4/5 CLI:** Running `.venv\Scripts\python.exe -m constraints.audit_attacks` automatically picks up Member 3's black-box/IDSGAN `.npy` sets (Day 4) and Member 2's adaptive `.npy` sets (Day 5) with zero code changes.
+- **Pre-existing raw artifacts:** Unclipped negative `Fwd Header Length` overflow rows remain in `train_main` / `X_test` (`max = 25.78σ` even on untouched `zoo_*` and restricted in-loop runs where projection repairs a clean artifact row).
+- **Reproducible audit CLI:** `.venv\Scripts\python.exe -m constraints.audit_attacks` regenerates all `77` summary rows, `960` epsilon rows, JSON report, and all `3` PNG figures end-to-end.

@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "1.0.0",
   "frozen": true,
   "dataset": "CIC-IDS2017",
   "target_column": "Label",

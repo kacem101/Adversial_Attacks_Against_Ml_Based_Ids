@@ -6,8 +6,18 @@ Owner: Member 5 (Inoculation, Restricted Defense & Benchmark Lead).
 from __future__ import annotations
 
 import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
 
 import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import config
 
 
 def compute_tp_asr(
@@ -24,9 +34,532 @@ def compute_tp_asr(
     return float(evaded / tp_count)
 
 
+def _require_file(path: Path, owner: str, what: str) -> Path:
+    if not Path(path).exists():
+        raise FileNotFoundError(
+            f"Missing {what}: {path}. Owner/blocker: {owner}. "
+            "Do not invent placeholder data; wait for the real artifact."
+        )
+    return Path(path)
+
+
+def _load_npy(path: Path, owner: str, what: str) -> np.ndarray:
+    _require_file(path, owner, what)
+    return np.load(path, allow_pickle=False)
+
+
+def _load_json(path: Path, owner: str, what: str) -> dict[str, Any]:
+    _require_file(path, owner, what)
+    with Path(path).open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _safe_name(text: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in ("-", "_", ".") else "_" for ch in str(text))
+
+
+def _predict_labels_and_scores(model: Any, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return (y_pred, attack_scores) where attack_scores are P(class=1)."""
+    X_arr = np.asarray(X, dtype=np.float32)
+    if X_arr.ndim != 2:
+        raise ValueError(f"X must be 2D for prediction, got shape {X_arr.shape}.")
+
+    # Torch nn.Module
+    try:
+        import torch
+        import torch.nn as nn  # noqa: F401
+
+        if isinstance(model, torch.nn.Module):
+            model.eval()
+            probs = []
+            with torch.no_grad():
+                for start in range(0, len(X_arr), 8192):
+                    xb = torch.from_numpy(X_arr[start : start + 8192])
+                    logits = model(xb)
+                    if logits.ndim == 1:
+                        # Binary logit
+                        p1 = torch.sigmoid(logits)
+                        p2 = torch.stack([1.0 - p1, p1], dim=1)
+                    else:
+                        p2 = torch.softmax(logits[:, :2], dim=1)
+                    probs.append(p2.cpu().numpy())
+            prob = np.concatenate(probs, axis=0)
+            pred = np.argmax(prob, axis=1)
+            return pred.astype(np.int64), prob[:, 1].astype(np.float64)
+    except Exception:
+        # Fall through to sklearn-like interfaces.
+        pass
+
+    if hasattr(model, "predict_proba"):
+        prob = np.asarray(model.predict_proba(X_arr))
+        if prob.ndim != 2 or prob.shape[1] < 2:
+            raise ValueError(f"predict_proba must return (n,2+) probabilities, got {prob.shape}.")
+        pred = np.argmax(prob[:, :2], axis=1)
+        return pred.astype(np.int64), prob[:, 1].astype(np.float64)
+
+    if hasattr(model, "predict"):
+        pred = np.asarray(model.predict(X_arr)).astype(np.int64).reshape(-1)
+        # No probabilities available; use hard labels as scores.
+        return pred, pred.astype(np.float64)
+
+    raise TypeError(
+        f"Model type {type(model).__name__} has no supported prediction interface. "
+        "Expected sklearn-like predict_proba/predict or torch.nn.Module."
+    )
+
+
+def _binary_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    attack_scores: np.ndarray,
+) -> dict[str, float]:
+    y_true = np.asarray(y_true).astype(np.int64).reshape(-1)
+    y_pred = np.asarray(y_pred).astype(np.int64).reshape(-1)
+    scores = np.asarray(attack_scores).astype(np.float64).reshape(-1)
+    if len(y_true) != len(y_pred) or len(y_true) != len(scores):
+        raise ValueError("y_true, y_pred, and attack_scores must have the same length.")
+
+    tp = int(np.sum((y_true == 1) & (y_pred == 1)))
+    tn = int(np.sum((y_true == 0) & (y_pred == 0)))
+    fp = int(np.sum((y_true == 0) & (y_pred == 1)))
+    fn = int(np.sum((y_true == 1) & (y_pred == 0)))
+
+    total = max(len(y_true), 1)
+    accuracy = (tp + tn) / total
+    precision_attack = tp / max(tp + fp, 1)
+    recall_attack = tp / max(tp + fn, 1)  # attack recall / detection rate
+    precision_benign = tn / max(tn + fn, 1)
+    recall_benign = tn / max(tn + fp, 1)
+    f1_attack = (2 * precision_attack * recall_attack) / max(precision_attack + recall_attack, 1e-12)
+    f1_benign = (2 * precision_benign * recall_benign) / max(precision_benign + recall_benign, 1e-12)
+    macro_f1 = 0.5 * (f1_attack + f1_benign)
+    fpr = fp / max(fp + tn, 1)
+
+    roc_auc = float("nan")
+    # ROC-AUC requires both classes present.
+    if len(np.unique(y_true)) == 2:
+        try:
+            from sklearn.metrics import roc_auc_score
+
+            roc_auc = float(roc_auc_score(y_true, scores))
+        except Exception:
+            roc_auc = float("nan")
+
+    return {
+        "n_samples": float(len(y_true)),
+        "accuracy": float(accuracy),
+        "macro_f1": float(macro_f1),
+        "attack_recall": float(recall_attack),
+        "benign_recall": float(recall_benign),
+        "fpr": float(fpr),
+        "roc_auc": float(roc_auc),
+        "tp": float(tp),
+        "tn": float(tn),
+        "fp": float(fp),
+        "fn": float(fn),
+    }
+
+
+def _per_family_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    family: np.ndarray,
+) -> list[dict[str, Any]]:
+    y_true = np.asarray(y_true).astype(np.int64).reshape(-1)
+    y_pred = np.asarray(y_pred).astype(np.int64).reshape(-1)
+    fam = np.asarray(family)
+    if fam.shape[0] != len(y_true):
+        raise ValueError("family labels must align with y_true.")
+
+    rows: list[dict[str, Any]] = []
+    for fam_name in sorted(np.unique(fam).tolist()):
+        mask = fam == fam_name
+        yt = y_true[mask]
+        yp = y_pred[mask]
+        # For attack families, detection rate is recall on malicious rows.
+        malicious = yt == 1
+        benign = yt == 0
+        attack_total = int(np.sum(malicious))
+        benign_total = int(np.sum(benign))
+        detected = int(np.sum((yt == 1) & (yp == 1)))
+        missed = int(np.sum((yt == 1) & (yp == 0)))
+        benign_tn = int(np.sum((yt == 0) & (yp == 0)))
+        benign_fp = int(np.sum((yt == 0) & (yp == 1)))
+        rows.append(
+            {
+                "family": str(fam_name),
+                "n_rows": int(np.sum(mask)),
+                "attack_rows": attack_total,
+                "benign_rows": benign_total,
+                "attack_detected_tp": detected,
+                "attack_missed_fn": missed,
+                "attack_recall": float(detected / max(attack_total, 1)),
+                "benign_tn": benign_tn,
+                "benign_fp": benign_fp,
+                "benign_fpr": float(benign_fp / max(benign_fp + benign_tn, 1)),
+            }
+        )
+    return rows
+
+
+def _load_model_bundle() -> dict[str, Any]:
+    """Load available baseline/defended models. Missing optional models are reported, not invented."""
+    models: dict[str, Any] = {}
+
+    # Baselines (M1)
+    try:
+        from models.wrappers import load_baseline_models
+    except Exception as exc:
+        raise RuntimeError(
+            "M1 dependency missing: cannot import models.wrappers.load_baseline_models "
+            "(Member 1 owns models/wrappers.py)."
+        ) from exc
+
+    baseline_ckpts = [
+        config.CHECKPOINTS_DIR / "rf_baseline.joblib",
+        config.CHECKPOINTS_DIR / "ann_baseline.pt",
+        config.CHECKPOINTS_DIR / "cnn_baseline.pt",
+    ]
+    missing = [str(p) for p in baseline_ckpts if not p.exists()]
+    if missing:
+        raise FileNotFoundError(
+            "Missing baseline checkpoints (Member 1 owns models/checkpoints/*_baseline.*): "
+            + ", ".join(missing)
+        )
+    baselines = load_baseline_models(config.CHECKPOINTS_DIR, suffix="baseline")
+    models["rf_baseline"] = baselines["rf"]
+    models["ann_baseline"] = baselines["ann"]
+    models["cnn_baseline"] = baselines["cnn"]
+
+    # Optional defended checkpoints (M5/M1 later). Load only if present.
+    defended_specs = {
+        "rf_adv": config.HARDENED_MODELS_DIR / "rf_adv.joblib",
+        "ann_adv": config.HARDENED_MODELS_DIR / "ann_adv.pt",
+        "cnn_adv": config.HARDENED_MODELS_DIR / "cnn_adv.pt",
+        "rf_restricted": config.HARDENED_MODELS_DIR / "rf_restricted.joblib",
+        "ann_restricted": config.HARDENED_MODELS_DIR / "ann_restricted.pt",
+        "cnn_restricted": config.HARDENED_MODELS_DIR / "cnn_restricted.pt",
+    }
+    # Load individual defended models when available.
+    for name, path in defended_specs.items():
+        if not path.exists():
+            continue
+        if path.suffix == ".joblib":
+            try:
+                import joblib
+
+                models[name] = joblib.load(path)
+            except Exception as exc:
+                raise RuntimeError(f"Failed to load defended model {path}: {exc}") from exc
+        else:
+            try:
+                from models.wrappers import build_ann_classifier, build_cnn_classifier, load_torch_model
+
+                builder = build_ann_classifier if "ann" in name else build_cnn_classifier
+                with config.FEATURE_SCHEMA_PATH.open("r", encoding="utf-8") as handle:
+                    n_features = len(json.load(handle)["ordered_features"])
+                models[name] = load_torch_model(path, builder, input_dim=n_features)
+            except Exception as exc:
+                raise RuntimeError(f"Failed to load defended torch model {path}: {exc}") from exc
+
+    # Optional hardened ensemble (M1 owns build_hardened_ensemble; we only load if files exist).
+    if all(p.exists() for p in [defended_specs["rf_adv"], defended_specs["ann_adv"], defended_specs["cnn_adv"]]):
+        try:
+            from defenses.defenses import build_hardened_ensemble
+
+            models["ensemble_hardened"] = build_hardened_ensemble(
+                models["rf_adv"], models["ann_adv"], models["cnn_adv"]
+            )
+        except Exception:
+            # Ensemble depends on M5 defended checkpoints + M1 builder; skip if not usable.
+            pass
+
+    return models
+
+
+def _discover_adversarial_sets() -> list[Path]:
+    if not config.GENERATED_ADV_DIR.exists():
+        return []
+    files = []
+    for path in sorted(config.GENERATED_ADV_DIR.glob("*.npy")):
+        name = path.name.lower()
+        if name.endswith("_idx.npy") or name.endswith("_labels.npy") or name.endswith("_y.npy"):
+            continue
+        if "tp_idx" in name:
+            continue
+        files.append(path)
+    return files
+
+
+def _evaluate_adversarial_sets(
+    models: dict[str, Any],
+    X_test: np.ndarray,
+    y_test: np.ndarray,
+    family_test: np.ndarray,
+) -> list[dict[str, Any]]:
+    """Evaluate available adversarial .npy sets.
+
+    For M2 whitebox suite files named like '{model}_{attack}_{mode}.npy' generated over the
+    TP subset, we recompute TP indices from clean predictions to align labels.
+    If alignment is ambiguous, we fail with a clear message.
+    """
+    rows: list[dict[str, Any]] = []
+    adv_files = _discover_adversarial_sets()
+    if not adv_files:
+        return rows
+
+    y_test = np.asarray(y_test).astype(np.int64).reshape(-1)
+    family_test = np.asarray(family_test)
+
+    for adv_path in adv_files:
+        stem = adv_path.stem
+        # Expected: <model_name>_<attack...>_(unconstrained|constrained|adaptive...)
+        model_name = None
+        for candidate in sorted(models.keys(), key=len, reverse=True):
+            if stem.startswith(candidate + "_"):
+                model_name = candidate
+                break
+        if model_name is None:
+            # Skip unknown model naming but keep it explicit in results by raising? Better fail clearly.
+            raise ValueError(
+                f"Cannot map adversarial file '{adv_path.name}' to a loaded model. "
+                "Expected filename to start with a known model name (e.g., ann_baseline_...). "
+                "Owner/blocker: Member 2/3 naming convention or benchmark loader mapping (Member 5)."
+            )
+
+        model = models[model_name]
+        X_adv = np.load(adv_path, allow_pickle=False)
+        X_adv = np.asarray(X_adv, dtype=np.float32)
+        if X_adv.ndim != 2:
+            raise ValueError(f"Adversarial file {adv_path.name} must be 2D, got {X_adv.shape}.")
+
+        # Heuristic alignment:
+        # - If file name contains 'mal1k' we align to X_test_mal_1k TP subset.
+        # - Else align to full test TP subset.
+        # This matches M2 generate_whitebox_suite which attacks TP subsets.
+        if "mal1k" in stem.lower():
+            mal_idx_path = config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy"
+            y_mal_path = config.FROZEN_SPLITS_DIR / "y_test_mal_1k.npy"
+            X_base = _load_npy(mal_idx_path, "Member 1", "frozen malicious 1k subset")
+            y_base = _load_npy(y_mal_path, "Member 1", "frozen malicious 1k labels").astype(np.int64).reshape(-1)
+            family_base = None
+            fam_path = config.FROZEN_SPLITS_DIR / "family_test_mal_1k.npy"
+            if fam_path.exists():
+                family_base = np.load(fam_path, allow_pickle=True)
+            subset_name = "test_mal_1k"
+        else:
+            X_base = X_test
+            y_base = y_test
+            family_base = family_test
+            subset_name = "test"
+
+        clean_pred_base, _ = _predict_labels_and_scores(model, X_base)
+        tp_mask = (y_base == 1) & (clean_pred_base == 1)
+        tp_idx = np.flatnonzero(tp_mask)
+        if len(tp_idx) != len(X_adv):
+            raise ValueError(
+                f"Cannot align adversarial set {adv_path.name} (n={len(X_adv)}) to TP subset "
+                f"for model {model_name} on {subset_name} (n_tp={len(tp_idx)}). "
+                "Owner/blocker: Member 2/3 must provide matching TP index metadata or consistent naming; "
+                "Member 5 benchmark refuses to guess alignment."
+            )
+
+        y_tp = y_base[tp_idx]
+        fam_tp = family_base[tp_idx] if family_base is not None else np.array(["unknown"] * len(tp_idx))
+        pred_clean_tp = clean_pred_base[tp_idx]
+        pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
+        asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
+
+        # Per-family ASR on TP subset.
+        for fam_name in sorted(np.unique(fam_tp).tolist()):
+            m = np.asarray(fam_tp) == fam_name
+            fam_asr = compute_tp_asr(y_tp[m], pred_clean_tp[m], pred_adv_tp[m])
+            rows.append(
+                {
+                    "model": model_name,
+                    "attack_file": adv_path.name,
+                    "attack_name": stem[len(model_name) + 1 :],
+                    "subset": subset_name,
+                    "family": str(fam_name),
+                    "n_tp_family": int(np.sum(m)),
+                    "asr_tp_only": float(fam_asr),
+                }
+            )
+
+        rows.append(
+            {
+                "model": model_name,
+                "attack_file": adv_path.name,
+                "attack_name": stem[len(model_name) + 1 :],
+                "subset": subset_name,
+                "family": "ALL",
+                "n_tp_family": int(len(tp_idx)),
+                "asr_tp_only": float(asr),
+            }
+        )
+
+    return rows
+
+
+def _write_csv(path: Path, rows: list[dict[str, Any]], fieldnames: list[str]) -> None:
+    import csv
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: row.get(k, "") for k in fieldnames})
+
+
+def _plot_clean_metrics(clean_rows: list[dict[str, Any]], out_path: Path) -> None:
+    try:
+        import matplotlib.pyplot as plt
+    except Exception as exc:
+        raise RuntimeError(
+            "matplotlib is required for PNG export (see requirements.txt). "
+            "Ask before installing dependencies if it is missing."
+        ) from exc
+
+    if not clean_rows:
+        return
+    labels = [r["model"] for r in clean_rows]
+    macro_f1 = [float(r["macro_f1"]) for r in clean_rows]
+    recall = [float(r["attack_recall"]) for r in clean_rows]
+    fpr = [float(r["fpr"]) for r in clean_rows]
+
+    x = np.arange(len(labels))
+    width = 0.25
+    fig, ax = plt.subplots(figsize=(max(8, len(labels) * 1.5), 4.5))
+    ax.bar(x - width, macro_f1, width, label="Macro-F1")
+    ax.bar(x, recall, width, label="Attack Recall")
+    ax.bar(x + width, fpr, width, label="FPR")
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=20, ha="right")
+    ax.set_ylim(0, 1.05)
+    ax.set_title("Clean Model Metrics (Test Split)")
+    ax.legend()
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=160)
+    plt.close(fig)
+
+
+def _plot_asr(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
+    try:
+        import matplotlib.pyplot as plt
+    except Exception as exc:
+        raise RuntimeError(
+            "matplotlib is required for PNG export (see requirements.txt). "
+            "Ask before installing dependencies if it is missing."
+        ) from exc
+
+    overall = [r for r in asr_rows if r.get("family") == "ALL"]
+    if not overall:
+        return
+    labels = [f"{r['model']}::{r['attack_name']}" for r in overall]
+    values = [float(r["asr_tp_only"]) for r in overall]
+    fig, ax = plt.subplots(figsize=(max(8, len(labels) * 0.6), 4.5))
+    ax.bar(np.arange(len(labels)), values)
+    ax.set_xticks(np.arange(len(labels)))
+    ax.set_xticklabels(labels, rotation=45, ha="right")
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("ASR (TP-only)")
+    ax.set_title("Adversarial ASR by Model/Attack (TP-only)")
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=160)
+    plt.close(fig)
+
+
 def evaluate_model_suite(eval_only: bool = False) -> None:
-    """Evaluate all baseline and defended checkpoints across clean and adversarial suites."""
-    raise NotImplementedError("Member 5: implement full benchmark table and figure export.")
+    """Evaluate all available baseline/defended checkpoints across clean and adversarial suites.
+
+    - eval_only=True: never trains; only loads frozen artifacts/checkpoints and evaluates.
+    - Uses test split for evaluation only (never for training).
+    - Missing required artifacts fail with clear owner/blocker messages.
+    """
+    _ = eval_only  # This function is evaluation-only by design; flag kept for explicit CLI contract.
+
+    # Required frozen data (M1)
+    X_test = _load_npy(config.FROZEN_SPLITS_DIR / "X_test.npy", "Member 1", "frozen test features")
+    y_test = _load_npy(config.FROZEN_SPLITS_DIR / "y_test.npy", "Member 1", "frozen test labels").astype(np.int64).reshape(-1)
+    family_path = config.FROZEN_SPLITS_DIR / "family_test.npy"
+    if family_path.exists():
+        family_test = np.load(family_path, allow_pickle=True)
+    else:
+        family_test = np.array(["unknown"] * len(y_test))
+
+    models = _load_model_bundle()
+
+    clean_rows: list[dict[str, Any]] = []
+    family_rows: list[dict[str, Any]] = []
+    for model_name, model in models.items():
+        y_pred, scores = _predict_labels_and_scores(model, X_test)
+        metrics = _binary_metrics(y_test, y_pred, scores)
+        clean_rows.append({"model": model_name, **metrics})
+        for row in _per_family_metrics(y_test, y_pred, family_test):
+            family_rows.append({"model": model_name, **row})
+
+    asr_rows = _evaluate_adversarial_sets(models, X_test, y_test, family_test)
+
+    config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    clean_csv = config.RESULTS_DIR / "master_clean_metrics.csv"
+    family_csv = config.RESULTS_DIR / "master_family_metrics.csv"
+    asr_csv = config.RESULTS_DIR / "master_asr_tp_only.csv"
+    summary_json = config.RESULTS_DIR / "master_benchmark_summary.json"
+
+    _write_csv(
+        clean_csv,
+        clean_rows,
+        ["model", "n_samples", "accuracy", "macro_f1", "attack_recall", "benign_recall", "fpr", "roc_auc", "tp", "tn", "fp", "fn"],
+    )
+    _write_csv(
+        family_csv,
+        family_rows,
+        ["model", "family", "n_rows", "attack_rows", "benign_rows", "attack_detected_tp", "attack_missed_fn", "attack_recall", "benign_tn", "benign_fp", "benign_fpr"],
+    )
+    _write_csv(
+        asr_csv,
+        asr_rows,
+        ["model", "attack_file", "attack_name", "subset", "family", "n_tp_family", "asr_tp_only"],
+    )
+
+    _plot_clean_metrics(clean_rows, config.RESULTS_DIR / "master_clean_metrics.png")
+    _plot_asr(asr_rows, config.RESULTS_DIR / "master_asr_tp_only.png")
+
+    summary = {
+        "eval_only": bool(eval_only),
+        "models_evaluated": sorted(models.keys()),
+        "clean_rows": len(clean_rows),
+        "family_rows": len(family_rows),
+        "asr_rows": len(asr_rows),
+        "notes": [
+            "ASR is TP-only (computed over malicious samples correctly detected before attack).",
+            "No training is performed by this benchmark; it only evaluates frozen artifacts.",
+            "If adversarial/defended artifacts are missing, results include available clean baselines only.",
+        ],
+        "artifacts": {
+            "clean_csv": str(clean_csv),
+            "family_csv": str(family_csv),
+            "asr_csv": str(asr_csv),
+            "clean_plot": str(config.RESULTS_DIR / "master_clean_metrics.png"),
+            "asr_plot": str(config.RESULTS_DIR / "master_asr_tp_only.png"),
+        },
+    }
+    with summary_json.open("w", encoding="utf-8") as handle:
+        json.dump(summary, handle, indent=2)
+        handle.write("\n")
+
+    print(f"[master_benchmark] evaluated models: {', '.join(summary['models_evaluated'])}")
+    print(f"[master_benchmark] wrote {clean_csv}")
+    print(f"[master_benchmark] wrote {family_csv}")
+    print(f"[master_benchmark] wrote {asr_csv}")
+    if not asr_rows:
+        print(
+            "[master_benchmark] no adversarial .npy sets found in attacks/generated_adv/ "
+            "(Member 2/3 deliverables). Clean metrics were still exported."
+        )
 
 
 def main() -> None:

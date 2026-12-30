@@ -8,7 +8,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
+import pandas as pd
 import pytest
 from sklearn.preprocessing import StandardScaler
 
@@ -32,14 +34,14 @@ def _load_draft_schema() -> dict[str, Any]:
     return domain_constraints.load_feature_schema(config.FEATURE_SCHEMA_PATH)
 
 
-def test_draft_feature_schema_structure_and_validation() -> None:
-    """Verify draft feature_schema.json passes validation while remaining unfrozen before Hour 6."""
+def test_frozen_feature_schema_structure_and_validation() -> None:
+    """Verify frozen feature_schema.json passes strict frozen validation with 68 ordered features."""
     schema = _load_draft_schema()
-    assert schema["schema_version"] == "0.1.0-draft"
-    assert schema["frozen"] is False
+    assert schema["schema_version"] == "1.0.0"
+    assert schema["frozen"] is True
     assert schema["dataset"] == "CIC-IDS2017"
-    assert schema["ordered_features"] == []
-    assert schema_audit.validate_feature_schema(schema, require_frozen=False) == []
+    assert len(schema["ordered_features"]) == 68
+    assert schema_audit.validate_feature_schema(schema, require_frozen=True) == []
 
 
 def test_draft_feature_schema_partitions_68_candidate_features() -> None:
@@ -114,6 +116,7 @@ def test_validate_feature_schema_rejects_broken_schemas() -> None:
 
     bad_frozen = copy.deepcopy(base)
     bad_frozen["frozen"] = True
+    bad_frozen["ordered_features"] = []
     assert any("non-empty" in err for err in schema_audit.validate_feature_schema(bad_frozen))
 
     incomplete_frozen = copy.deepcopy(base)
@@ -335,43 +338,233 @@ def _make_mini_frozen_fixture() -> tuple[np.ndarray, np.ndarray, StandardScaler,
 def test_day2_project_adversarial_examples_contract() -> None:
     """Day-2 contract: 4-step projector restores immutables, rounds ints, clips bounds, and recomputes rates."""
     X_adv_scaled, X_orig_scaled, scaler, schema = _make_mini_frozen_fixture()
-    try:
-        X_proj_scaled = domain_constraints.project_adversarial_examples(
-            X_adv_scaled, X_orig_scaled, scaler, schema
-        )
-    except NotImplementedError:
-        pytest.skip("Day 2 implementation pending: domain_constraints.project_adversarial_examples")
+    X_proj_scaled = domain_constraints.project_adversarial_examples(
+        X_adv_scaled, X_orig_scaled, scaler, schema
+    )
 
     assert X_proj_scaled.shape == X_orig_scaled.shape
+    assert X_proj_scaled.dtype == np.float32
     assert np.isfinite(X_proj_scaled).all()
+
+    # Exact scaled-space preservation of immutable columns (including -1 sentinel).
+    np.testing.assert_array_equal(X_proj_scaled[:, :2], X_orig_scaled.astype(np.float32)[:, :2])
 
     raw_orig = scaler.inverse_transform(X_orig_scaled)
     raw_proj = scaler.inverse_transform(X_proj_scaled)
-    np.testing.assert_allclose(raw_proj[:, :2], raw_orig[:, :2], atol=1e-4)
-    np.testing.assert_allclose(raw_proj[:, 2:5], np.round(raw_proj[:, 2:5]), atol=1e-4)
-    assert np.all(raw_proj[:, 2:] >= 0.0)
+    np.testing.assert_allclose(raw_proj[:, :2], raw_orig[:, :2], atol=1e-2)
+    np.testing.assert_allclose(raw_proj[0, 2:5], [0.0, 4.0, 400.0], atol=0.1)
+    # Flow Duration clamped to 0 -> divisor floored to 1 us -> 400 / 1e-6 = 4e8 bytes/s.
+    np.testing.assert_allclose(raw_proj[0, 5], 400_000_000.0, rtol=1e-5)
+
+    # Validation guards.
+    unfrozen = copy.deepcopy(schema)
+    unfrozen["frozen"] = False
+    with pytest.raises(ValueError, match="frozen"):
+        domain_constraints.project_adversarial_examples(X_adv_scaled, X_orig_scaled, scaler, unfrozen)
+
+    with pytest.raises(ValueError, match="Shape mismatch"):
+        domain_constraints.project_adversarial_examples(X_adv_scaled[:1], X_orig_scaled, scaler, schema)
+
+    X_nan = X_adv_scaled.copy()
+    X_nan[0, 2] = np.nan
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        domain_constraints.project_adversarial_examples(X_nan, X_orig_scaled, scaler, schema)
 
 
 def test_day2_audit_realism_contract() -> None:
-    """Day-2 contract: realism_auditor.audit_realism measures domain and formula consistency."""
+    """Day-2 contract: audit_realism flags unconstrained violations and passes projected samples."""
     X_adv_scaled, X_orig_scaled, scaler, schema = _make_mini_frozen_fixture()
-    try:
-        report = realism_auditor.audit_realism(X_adv_scaled, X_orig_scaled, scaler, schema)
-    except NotImplementedError:
-        pytest.skip("Day 2 implementation pending: realism_auditor.audit_realism")
+    raw_report = realism_auditor.audit_realism(X_adv_scaled, X_orig_scaled, scaler, schema)
+    assert raw_report["all_finite"] is True
+    assert raw_report["overall_pass_rate"] == pytest.approx(0.5)
+    assert raw_report["immutability"]["violating_rows"] == 1
+    assert raw_report["sentinel_preservation"]["violating_rows"] == 1
+    assert raw_report["non_negativity"]["violating_rows"] == 1
+    assert raw_report["integer_consistency"]["violating_rows"] == 1
+    assert raw_report["derived_rate_consistency"]["violating_rows"] == 1
 
-    assert isinstance(report, dict)
-    assert len(report) > 0
+    X_proj_scaled = domain_constraints.project_adversarial_examples(
+        X_adv_scaled, X_orig_scaled, scaler, schema
+    )
+    proj_report = realism_auditor.audit_realism(X_proj_scaled, X_orig_scaled, scaler, schema)
+    assert proj_report["overall_pass_rate"] == pytest.approx(1.0)
+    assert proj_report["immutability"]["max_abs_drift"] == pytest.approx(0.0, abs=0.1)
+
+    X_inf = X_adv_scaled.copy()
+    X_inf[0, 0] = np.inf
+    inf_report = realism_auditor.audit_realism(X_inf, X_orig_scaled, scaler, schema)
+    assert inf_report["all_finite"] is False
+    assert inf_report["overall_pass_rate"] == pytest.approx(0.5)
 
 
 def test_day2_compute_raw_unit_deltas_contract() -> None:
-    """Day-2 contract: realism_auditor.compute_raw_unit_deltas translates scaled deltas to raw units."""
+    """Day-2 contract: compute_raw_unit_deltas translates scaled deltas into a raw-unit DataFrame."""
     X_adv_scaled, X_orig_scaled, scaler, schema = _make_mini_frozen_fixture()
-    try:
-        deltas = realism_auditor.compute_raw_unit_deltas(
-            X_adv_scaled, X_orig_scaled, scaler, schema
-        )
-    except NotImplementedError:
-        pytest.skip("Day 2 implementation pending: realism_auditor.compute_raw_unit_deltas")
+    X_proj_scaled = domain_constraints.project_adversarial_examples(
+        X_adv_scaled, X_orig_scaled, scaler, schema
+    )
+    deltas = realism_auditor.compute_raw_unit_deltas(X_proj_scaled, X_orig_scaled, scaler, schema)
+    assert isinstance(deltas, pd.DataFrame)
+    assert list(deltas["feature"]) == schema["ordered_features"]
+    for col in (
+        "category",
+        "unit",
+        "median_abs_delta",
+        "p95_abs_delta",
+        "max_abs_delta",
+        "median_signed_delta",
+        "scaler_std",
+        "implied_eps_0_05",
+        "implied_eps_0_10",
+        "implied_eps_0_20",
+    ):
+        assert col in deltas.columns
 
-    assert deltas is not None
+    by_feat = deltas.set_index("feature")
+    assert by_feat.loc["FIN Flag Count", "median_abs_delta"] == pytest.approx(0.0, abs=1e-6)
+    assert by_feat.loc["Init_Win_bytes_backward", "median_abs_delta"] == pytest.approx(0.0, abs=1e-3)
+    assert by_feat.loc["Total Fwd Packets", "median_abs_delta"] == pytest.approx(1.0, abs=1e-3)
+
+
+def test_day2_full_68_feature_projection_and_audit_on_frozen_splits() -> None:
+    """Validate 68-feature projection, realism audit, and delta table on real frozen splits."""
+    scaler_path = config.CHECKPOINTS_DIR / "scaler.joblib"
+    sample_path = config.FROZEN_SPLITS_DIR / "X_sample.npy"
+    mal1k_path = config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy"
+    if not (scaler_path.exists() and sample_path.exists() and mal1k_path.exists()):
+        pytest.skip("Awaiting frozen splits and scaler.joblib.")
+
+    scaler = joblib.load(scaler_path)
+    schema = _load_draft_schema()
+    cat_idx = domain_constraints.get_category_indices(schema["ordered_features"], schema)
+    rng = np.random.default_rng(config.RANDOM_SEED)
+
+    for arr_path in (sample_path, mal1k_path):
+        X_orig = np.load(arr_path)
+        X_uncon = (X_orig + rng.choice([-0.1, 0.1], size=X_orig.shape)).astype(np.float32)
+        X_proj = domain_constraints.project_adversarial_examples(X_uncon, X_orig, scaler, schema)
+
+        assert X_proj.shape == X_orig.shape
+        assert X_proj.dtype == np.float32
+        assert np.isfinite(X_proj).all()
+        np.testing.assert_array_equal(X_proj[:, cat_idx["immutable"]], X_orig[:, cat_idx["immutable"]])
+
+        uncon_report = realism_auditor.audit_realism(X_uncon, X_orig, scaler, schema)
+        proj_report = realism_auditor.audit_realism(X_proj, X_orig, scaler, schema)
+        assert uncon_report["overall_pass_rate"] == 0.0
+        assert proj_report["overall_pass_rate"] == pytest.approx(1.0)
+
+        deltas = realism_auditor.compute_raw_unit_deltas(X_proj, X_orig, scaler, schema)
+        assert len(deltas) == 68
+        by_feat = deltas.set_index("feature")
+        assert by_feat.loc["Flow Duration", "median_abs_delta_ms"] > 0.0
+        assert by_feat.loc["FIN Flag Count", "max_abs_delta"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_day2_whitebox_projector_integration() -> None:
+    """Verify Member 2's run_whitebox_attack integrates cleanly with M4's projector signature."""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("art")
+    from art.estimators.classification import PyTorchClassifier
+
+    from attacks.whitebox_attacks import run_whitebox_attack
+
+    scaler_path = config.CHECKPOINTS_DIR / "scaler.joblib"
+    sample_path = config.FROZEN_SPLITS_DIR / "X_sample.npy"
+    y_sample_path = config.FROZEN_SPLITS_DIR / "y_sample.npy"
+    if not (scaler_path.exists() and sample_path.exists() and y_sample_path.exists()):
+        pytest.skip("Awaiting frozen X_sample.npy, y_sample.npy, and scaler.joblib.")
+
+    torch.manual_seed(config.RANDOM_SEED)
+    np.random.seed(config.RANDOM_SEED)
+    scaler = joblib.load(scaler_path)
+    schema = _load_draft_schema()
+    X_batch = np.load(sample_path)[:16]
+    y_batch = np.load(y_sample_path)[:16]
+
+    net = torch.nn.Sequential(
+        torch.nn.Linear(68, 16),
+        torch.nn.ReLU(),
+        torch.nn.Linear(16, 2),
+    )
+    est = PyTorchClassifier(
+        model=net,
+        loss=torch.nn.CrossEntropyLoss(),
+        optimizer=torch.optim.Adam(net.parameters(), lr=1e-3),
+        input_shape=(68,),
+        nb_classes=2,
+    )
+
+    def projector(x_adv: np.ndarray, x_orig: np.ndarray) -> np.ndarray:
+        return domain_constraints.project_adversarial_examples(x_adv, x_orig, scaler, schema)
+
+    X_adv_proj = run_whitebox_attack(
+        est, X_batch, y_batch, method="pgd", epsilon=0.10, projector=projector
+    )
+    report = realism_auditor.audit_realism(X_adv_proj, X_batch, scaler, schema)
+    assert X_adv_proj.shape == X_batch.shape
+    assert np.isfinite(X_adv_proj).all()
+    assert report["overall_pass_rate"] == pytest.approx(1.0)
+
+
+def test_day3_audit_attacks_filename_parsing_and_alignment(tmp_path: Path) -> None:
+    """Verify audit_attacks maps deepfool/zoo to mal1k TP indices and runs end-to-end."""
+    from constraints import audit_attacks
+
+    df_meta = audit_attacks.parse_attack_filename("ann_baseline_deepfool_constrained.npy")
+    assert df_meta["model"] == "ann_baseline"
+    assert df_meta["method"] == "deepfool"
+    assert df_meta["epsilon"] is None
+    assert df_meta["mode"] == "constrained"
+    assert df_meta["subset"] == "mal1k"
+
+    pgd_meta = audit_attacks.parse_attack_filename("cnn_baseline_pgd_eps0.10_unconstrained.npy")
+    assert pgd_meta["model"] == "cnn_baseline"
+    assert pgd_meta["method"] == "pgd"
+    assert pgd_meta["epsilon"] == pytest.approx(0.10)
+    assert pgd_meta["mode"] == "unconstrained"
+    assert pgd_meta["subset"] == "test"
+
+    # Build a self-contained mini splits/adv/schema/scaler directory.
+    X_adv_s, X_orig_s, scaler, schema = _make_mini_frozen_fixture()
+    splits_dir = tmp_path / "splits"
+    adv_dir = tmp_path / "adv"
+    splits_dir.mkdir()
+    adv_dir.mkdir()
+    scaler_path = tmp_path / "scaler.joblib"
+    schema_path = tmp_path / "schema.json"
+    joblib.dump(scaler, scaler_path)
+    schema_path.write_text(json.dumps(schema), encoding="utf-8")
+
+    np.save(splits_dir / "X_test.npy", X_orig_s.astype(np.float32))
+    np.save(splits_dir / "y_test.npy", np.array([1, 1], dtype=np.int64))
+    np.save(splits_dir / "X_test_mal_1k.npy", X_orig_s.astype(np.float32))
+    np.save(splits_dir / "y_test_mal_1k.npy", np.array([1, 1], dtype=np.int64))
+
+    np.save(adv_dir / "dummy_test_tp_idx.npy", np.array([0, 1], dtype=np.int64))
+    np.save(adv_dir / "dummy_mal1k_tp_idx.npy", np.array([0, 1], dtype=np.int64))
+    np.save(adv_dir / "dummy_pgd_eps0.10_unconstrained.npy", X_adv_s.astype(np.float32))
+    X_proj = domain_constraints.project_adversarial_examples(X_adv_s, X_orig_s, scaler, schema)
+    np.save(adv_dir / "dummy_deepfool_constrained.npy", X_proj.astype(np.float32))
+
+    files = audit_attacks.discover_attack_files(adv_dir)
+    assert [p.name for p in files] == [
+        "dummy_deepfool_constrained.npy",
+        "dummy_pgd_eps0.10_unconstrained.npy",
+    ]
+
+    summary_df, epsilon_df, full_report = audit_attacks.audit_attack_directory(
+        adv_dir=adv_dir,
+        splits_dir=splits_dir,
+        scaler_path=scaler_path,
+        schema_path=schema_path,
+        compute_asr=False,
+        key_features=("Flow Duration", "Total Fwd Packets", "Flow Bytes/s"),
+    )
+    assert full_report["n_attack_files"] == 2
+    by_file = summary_df.set_index("attack_file")
+    assert by_file.loc["dummy_deepfool_constrained.npy", "subset"] == "mal1k"
+    assert by_file.loc["dummy_deepfool_constrained.npy", "overall_pass_rate"] == pytest.approx(1.0)
+    assert by_file.loc["dummy_pgd_eps0.10_unconstrained.npy", "subset"] == "test"
+    assert by_file.loc["dummy_pgd_eps0.10_unconstrained.npy", "overall_pass_rate"] == pytest.approx(0.5)
+    assert len(epsilon_df) == 6

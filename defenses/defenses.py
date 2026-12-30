@@ -9,6 +9,215 @@ from typing import Any, Sequence
 
 import numpy as np
 
+import config
+
+
+def _as_2d_float32(X: np.ndarray, name: str) -> np.ndarray:
+    arr = np.asarray(X, dtype=np.float32)
+    if arr.ndim != 2:
+        raise ValueError(f"{name} must be 2D, got shape {arr.shape}.")
+    if arr.shape[0] == 0 or arr.shape[1] == 0:
+        raise ValueError(f"{name} must be non-empty, got shape {arr.shape}.")
+    if not np.isfinite(arr).all():
+        raise ValueError(f"{name} contains NaN or Inf.")
+    return arr
+
+
+def _as_1d_labels(y: np.ndarray, expected_rows: int, name: str = "y") -> np.ndarray:
+    arr = np.asarray(y)
+    if arr.ndim != 1:
+        raise ValueError(f"{name} must be 1D, got shape {arr.shape}.")
+    if arr.shape[0] != expected_rows:
+        raise ValueError(f"{name} length {arr.shape[0]} != expected rows {expected_rows}.")
+    if not np.isfinite(arr.astype(np.float64)).all():
+        raise ValueError(f"{name} contains NaN or Inf.")
+    labels = arr.astype(np.int64)
+    bad = set(np.unique(labels).tolist()) - {0, 1}
+    if bad:
+        raise ValueError(f"{name} must contain only binary labels {{0,1}}, got {sorted(bad)}.")
+    return labels
+
+
+def _validate_training_split(X_train: np.ndarray, y_train: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    X = _as_2d_float32(X_train, "X_train")
+    y = _as_1d_labels(y_train, expected_rows=X.shape[0], name="y_train")
+    return X, y
+
+
+def _normalize_dropped_indices(dropped_indices: Sequence[int], n_features: int) -> list[int]:
+    if isinstance(dropped_indices, (str, bytes)):
+        raise ValueError("dropped_indices must be a sequence of feature indices, not a string.")
+    normalized: list[int] = []
+    seen: set[int] = set()
+    for raw in dropped_indices:
+        idx = int(raw)
+        if idx < 0 or idx >= n_features:
+            raise ValueError(
+                f"dropped index {idx} is out of range for feature dimension {n_features}."
+            )
+        if idx not in seen:
+            normalized.append(idx)
+            seen.add(idx)
+    return normalized
+
+
+def apply_feature_mask(X: np.ndarray, dropped_indices: Sequence[int]) -> np.ndarray:
+    """Return a copy of X with dropped feature columns set to 0 (shape preserved)."""
+    arr = _as_2d_float32(X, "X")
+    idx = _normalize_dropped_indices(dropped_indices, arr.shape[1])
+    masked = arr.copy()
+    if idx:
+        masked[:, idx] = 0.0
+    return masked
+
+
+class RestrictedFeatureClassifier:
+    """Small wrapper that masks dropped features before delegating to a base model.
+
+    The mask preserves input dimensionality so ART/PyTorch/scikit-learn models that
+    expect the original feature width still work. This is Member 5's restricted-feature
+    defense wrapper (it does not modify Member 1's model builders).
+    """
+
+    def __init__(self, model: Any, dropped_indices: Sequence[int], n_features: int) -> None:
+        self.model = model
+        self.dropped_indices_ = _normalize_dropped_indices(dropped_indices, n_features)
+        self.n_features_ = int(n_features)
+        self.mask_ = np.ones(self.n_features_, dtype=np.float32)
+        if self.dropped_indices_:
+            self.mask_[self.dropped_indices_] = 0.0
+
+    def _mask(self, X: np.ndarray) -> np.ndarray:
+        arr = _as_2d_float32(X, "X")
+        if arr.shape[1] != self.n_features_:
+            raise ValueError(
+                f"X has {arr.shape[1]} features but this restricted model expects {self.n_features_}."
+            )
+        out = arr.copy()
+        if self.dropped_indices_:
+            out[:, self.dropped_indices_] = 0.0
+        return out
+
+    def fit(self, X: np.ndarray, y: np.ndarray, **kwargs: Any) -> "RestrictedFeatureClassifier":
+        X_masked = self._mask(X)
+        y_arr = _as_1d_labels(y, expected_rows=X_masked.shape[0], name="y")
+        if not hasattr(self.model, "fit"):
+            raise TypeError(f"Wrapped model of type {type(self.model).__name__} has no fit().")
+        self.model.fit(X_masked, y_arr, **kwargs)
+        return self
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        X_masked = self._mask(X)
+        if not hasattr(self.model, "predict_proba"):
+            raise TypeError(f"Wrapped model of type {type(self.model).__name__} has no predict_proba().")
+        return np.asarray(self.model.predict_proba(X_masked))
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        X_masked = self._mask(X)
+        if hasattr(self.model, "predict"):
+            return np.asarray(self.model.predict(X_masked))
+        probs = self.predict_proba(X_masked)
+        return np.argmax(probs, axis=1)
+
+
+class _ProjectedAttackProxy:
+    """Minimal ART-attack proxy that applies a domain projector after generation.
+
+    Used by Member 5 to enforce M4's 4-step projection during adversarial training.
+    The base attack is expected to be an ART evasion attack (e.g., PGD).
+    """
+
+    def __init__(self, base_attack: Any, projector: Any):
+        self.base_attack = base_attack
+        self.projector = projector
+        # Mirror attributes ART's AdversarialTrainer may inspect.
+        self.estimator = getattr(base_attack, "estimator", None)
+        self._targeted = bool(getattr(base_attack, "targeted", False))
+        self.summary_writer = getattr(base_attack, "summary_writer", False)
+
+    @property
+    def targeted(self) -> bool:
+        return self._targeted
+
+    @targeted.setter
+    def targeted(self, value: bool) -> None:
+        self._targeted = bool(value)
+        if hasattr(self.base_attack, "targeted"):
+            self.base_attack.targeted = bool(value)
+
+    def generate(self, x: np.ndarray, y: np.ndarray | None = None, **kwargs: Any) -> np.ndarray:
+        x_adv = self.base_attack.generate(x=x, y=y, **kwargs)
+        try:
+            projected = self.projector(np.asarray(x_adv, dtype=np.float32), np.asarray(x, dtype=np.float32))
+        except NotImplementedError as exc:
+            raise RuntimeError(
+                "M4 dependency missing: constraints.domain_constraints.project_adversarial_examples "
+                "is not implemented yet (Member 4 owns constraints/domain_constraints.py). "
+                "Adversarial inoculation with M4-projected PGD is blocked until that projector exists."
+            ) from exc
+        return np.asarray(projected, dtype=np.float32)
+
+
+def _resolve_projector(attack_cfg: dict[str, Any]) -> Any | None:
+    cfg = attack_cfg or {}
+    projector = cfg.get("projector")
+    use_projection = bool(cfg.get("use_projection", projector is not None))
+    if projector is None and use_projection:
+        # Fail clearly instead of silently skipping the projection required by the plan.
+        try:
+            from constraints.domain_constraints import project_adversarial_examples  # type: ignore
+        except Exception as exc:  # pragma: no cover - defensive
+            raise RuntimeError(
+                "M4 dependency missing: cannot import constraints.domain_constraints.project_adversarial_examples "
+                "(Member 4 owns constraints/domain_constraints.py)."
+            ) from exc
+        # If caller asked for projection but did not pass a bound projector, we require one.
+        # Binding needs scaler+schema; we cannot guess those here.
+        raise RuntimeError(
+            "M4-projected PGD requested but no bound `projector` callable was provided in attack_cfg. "
+            "Provide attack_cfg['projector'] = callable(X_adv, X_orig)->X_proj (typically "
+            "attacks.whitebox_attacks.make_domain_projector() from Member 2/M4 interface), or pass "
+            "attack_cfg['projector']=None and attack_cfg['use_projection']=False only for an explicit "
+            "non-projected baseline experiment."
+        )
+    if projector is not None and not callable(projector):
+        raise TypeError("attack_cfg['projector'] must be callable: projector(X_adv, X_orig) -> X_projected.")
+    return projector
+
+
+def _build_pgd_attack(estimator: Any, X_train: np.ndarray, attack_cfg: dict[str, Any]) -> Any:
+    try:
+        from art.attacks.evasion import ProjectedGradientDescent
+    except Exception as exc:
+        raise RuntimeError(
+            "Missing dependency for adversarial training: adversarial-robustness-toolbox (ART) "
+            "ProjectedGradientDescent import failed. Ask before installing requirements."
+        ) from exc
+
+    eps = float(attack_cfg.get("eps", 0.1))
+    eps_step = float(attack_cfg.get("eps_step", max(eps / 10.0, 1e-4)))
+    max_iter = int(attack_cfg.get("max_iter", 20))
+    num_random_init = int(attack_cfg.get("num_random_init", 1))
+    batch_size = int(attack_cfg.get("batch_size", min(256, len(X_train))))
+    targeted = bool(attack_cfg.get("targeted", False))
+
+    if eps <= 0:
+        raise ValueError(f"attack_cfg['eps'] must be > 0, got {eps}.")
+    if eps_step <= 0 or max_iter <= 0:
+        raise ValueError("attack_cfg['eps_step'] and attack_cfg['max_iter'] must be positive.")
+
+    return ProjectedGradientDescent(
+        estimator=estimator,
+        norm=np.inf,
+        eps=eps,
+        eps_step=eps_step,
+        max_iter=max_iter,
+        targeted=targeted,
+        num_random_init=num_random_init,
+        batch_size=batch_size,
+        verbose=False,
+    )
+
 
 def train_adversarial_nn(
     estimator: Any,
@@ -16,8 +225,43 @@ def train_adversarial_nn(
     y_train: np.ndarray,
     attack_cfg: dict[str, Any],
 ) -> Any:
-    """Harden a PyTorch ANN or CNN estimator using ART AdversarialTrainer."""
-    raise NotImplementedError("Member 5: implement ART AdversarialTrainer loop.")
+    """Harden a PyTorch ANN or CNN estimator using ART AdversarialTrainer.
+
+    Member 5 implementation.
+    - Never uses test data for training (caller must pass train_main only).
+    - Supports M4-projected PGD via attack_cfg['projector'] (callable: X_adv,X_orig->X_proj).
+      If projection is requested but unavailable, fails with a clear M4-owner message.
+    """
+    if estimator is None:
+        raise ValueError("estimator is required (expected an ART PyTorchClassifier).")
+    X, y = _validate_training_split(X_train, y_train)
+    cfg = dict(attack_cfg or {})
+
+    try:
+        from art.defences.trainer import AdversarialTrainer
+    except Exception as exc:
+        raise RuntimeError(
+            "Missing dependency for adversarial training: ART AdversarialTrainer import failed. "
+            "Ask before installing adversarial-robustness-toolbox/torch requirements."
+        ) from exc
+
+    attack = _build_pgd_attack(estimator, X, cfg)
+    projector = _resolve_projector(cfg)
+    if projector is not None:
+        attack = _ProjectedAttackProxy(attack, projector)
+
+    ratio = float(cfg.get("ratio", 0.5))
+    if not (0.0 < ratio <= 1.0):
+        raise ValueError(f"attack_cfg['ratio'] must be in (0, 1], got {ratio}.")
+
+    nb_epochs = int(cfg.get("nb_epochs", 5))
+    batch_size = int(cfg.get("batch_size", min(256, len(X))))
+    if nb_epochs <= 0 or batch_size <= 0:
+        raise ValueError("attack_cfg['nb_epochs'] and attack_cfg['batch_size'] must be positive.")
+
+    trainer = AdversarialTrainer(classifier=estimator, attacks=attack, ratio=ratio)
+    trainer.fit(X, y, nb_epochs=nb_epochs, batch_size=batch_size)
+    return estimator
 
 
 def train_augmented_rf(
@@ -26,8 +270,38 @@ def train_augmented_rf(
     X_adv: np.ndarray,
     y_adv: np.ndarray,
 ) -> Any:
-    """Retrain Random Forest on clean plus constrained adversarial samples."""
-    raise NotImplementedError("Member 5: implement offline adversarial augmentation for RF.")
+    """Retrain Random Forest on clean plus constrained adversarial samples.
+
+    Member 5 implementation (offline augmentation; ART AdversarialTrainer does not
+    support scikit-learn RF). Never pass test data as X_clean/X_adv.
+    """
+    Xc, yc = _validate_training_split(X_clean, y_clean)
+    Xa = _as_2d_float32(X_adv, "X_adv")
+    ya = _as_1d_labels(y_adv, expected_rows=Xa.shape[0], name="y_adv")
+    if Xc.shape[1] != Xa.shape[1]:
+        raise ValueError(
+            f"X_clean and X_adv feature dimensions differ: {Xc.shape[1]} != {Xa.shape[1]}."
+        )
+
+    try:
+        from models.wrappers import build_rf_classifier
+    except Exception as exc:
+        raise RuntimeError(
+            "M1 dependency missing: cannot import models.wrappers.build_rf_classifier "
+            "(Member 1 owns models/wrappers.py)."
+        ) from exc
+
+    X_aug = np.vstack([Xc, Xa]).astype(np.float32)
+    y_aug = np.concatenate([yc, ya]).astype(np.int64)
+    # Shuffle deterministically to avoid ordered clean-then-adv batches.
+    rng = np.random.default_rng(config.RANDOM_SEED)
+    perm = rng.permutation(len(y_aug))
+    X_aug = X_aug[perm]
+    y_aug = y_aug[perm]
+
+    model = build_rf_classifier(seed=config.RANDOM_SEED)
+    model.fit(X_aug, y_aug)
+    return model
 
 
 def train_restricted_feature_model(
@@ -36,8 +310,71 @@ def train_restricted_feature_model(
     y_train: np.ndarray,
     dropped_indices: Sequence[int],
 ) -> Any:
-    """Train a classifier masking out high-vulnerability mutable features."""
-    raise NotImplementedError("Member 5: implement restricted-feature classifier wrapper.")
+    """Train a classifier masking out high-vulnerability mutable features.
+
+    Member 5 implementation. Returns a RestrictedFeatureClassifier wrapping a
+    freshly built baseline model (RF/ANN/CNN from Member 1 wrappers).
+    """
+    X, y = _validate_training_split(X_train, y_train)
+    model_key = str(model_type).strip().lower()
+    n_features = X.shape[1]
+    idx = _normalize_dropped_indices(dropped_indices, n_features)
+
+    try:
+        from models.wrappers import build_ann_classifier, build_cnn_classifier, build_rf_classifier
+    except Exception as exc:
+        raise RuntimeError(
+            "M1 dependency missing: cannot import RF/ANN/CNN builders from models.wrappers "
+            "(Member 1 owns models/wrappers.py)."
+        ) from exc
+
+    if model_key == "rf":
+        base_model: Any = build_rf_classifier(seed=config.RANDOM_SEED)
+    elif model_key == "ann":
+        base_model = build_ann_classifier(input_dim=n_features, num_classes=2)
+    elif model_key == "cnn":
+        base_model = build_cnn_classifier(input_dim=n_features, num_classes=2)
+    else:
+        raise ValueError("model_type must be one of: 'rf', 'ann', 'cnn'.")
+
+    wrapper = RestrictedFeatureClassifier(model=base_model, dropped_indices=idx, n_features=n_features)
+
+    if model_key == "rf":
+        wrapper.fit(X, y)
+        return wrapper
+
+    # Train torch models with a small local loop (keeps dependency surface in M5 file).
+    try:
+        import torch
+        import torch.nn as nn
+        from torch.utils.data import DataLoader, TensorDataset
+    except Exception as exc:
+        raise RuntimeError(
+            "Missing dependency for restricted torch model training: torch import failed. "
+            "Ask before installing requirements."
+        ) from exc
+
+    X_masked = wrapper._mask(X)
+    ds = TensorDataset(torch.from_numpy(X_masked), torch.from_numpy(y.astype(np.int64)))
+    loader = DataLoader(ds, batch_size=min(256, len(ds)), shuffle=True)
+    device = torch.device("cpu")
+    model = base_model.to(device)
+    model.train()
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    loss_fn = nn.CrossEntropyLoss()
+    epochs = 3
+    for _ in range(epochs):
+        for xb, yb in loader:
+            xb = xb.to(device)
+            yb = yb.to(device)
+            optimizer.zero_grad()
+            logits = model(xb)
+            loss = loss_fn(logits, yb)
+            loss.backward()
+            optimizer.step()
+    model.eval()
+    wrapper.model = model
+    return wrapper
 
 
 def build_hardened_ensemble(rf_model: Any, ann_model: Any, cnn_model: Any) -> Any:

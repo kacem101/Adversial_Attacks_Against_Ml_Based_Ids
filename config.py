@@ -54,3 +54,12 @@ ATTACK_FAMILIES = [
     "Brute Force",
     "Web/Botnet",
 ]
+
+# Member 3 (black-box) checkpoint and fail-safe defaults
+SHADOW_SURROGATE_CKPT = CHECKPOINTS_DIR / "shadow_surrogate.pt"
+IDSGAN_CKPT = CHECKPOINTS_DIR / "idsgan.pt"
+IDSGAN_REALISM_FAIL_THRESHOLD = 0.50
+IDSGAN_MIN_UNIQUE_RATIO = 0.10
+IDSGAN_MIN_STD_RATIO = 0.05
+# Fallback scaled-space ART clip bounds (Member 1 baseline_metadata.json).
+DEFAULT_CLIP_VALUES = (-857.9366455078125, 1023.1686401367188)

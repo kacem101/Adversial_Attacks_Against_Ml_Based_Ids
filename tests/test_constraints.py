@@ -568,3 +568,49 @@ def test_day3_audit_attacks_filename_parsing_and_alignment(tmp_path: Path) -> No
     assert by_file.loc["dummy_pgd_eps0.10_unconstrained.npy", "subset"] == "test"
     assert by_file.loc["dummy_pgd_eps0.10_unconstrained.npy", "overall_pass_rate"] == pytest.approx(0.5)
     assert len(epsilon_df) == 6
+
+
+def test_day3_audit_attacks_sidecar_and_m3_helpers(tmp_path: Path) -> None:
+    """Verify audit_attacks skips M3 helper suffixes and aligns sidecar *_orig.npy files."""
+    from constraints import audit_attacks
+
+    assert audit_attacks.parse_attack_filename("idsgan.npy")["subset"] == "val"
+    assert audit_attacks.parse_attack_filename("surrogate_transfer.npy")["subset"] == "test"
+    zoo_meta = audit_attacks.parse_attack_filename("zoo_ann.npy")
+    assert zoo_meta["model"] == "ann_baseline"
+    assert zoo_meta["subset"] == "mal1k"
+    assert zoo_meta["mode"] == "blackbox_constrained"
+
+    X_adv_s, X_orig_s, scaler, schema = _make_mini_frozen_fixture()
+    splits_dir = tmp_path / "splits"
+    adv_dir = tmp_path / "adv"
+    splits_dir.mkdir()
+    adv_dir.mkdir()
+    scaler_path = tmp_path / "scaler.joblib"
+    schema_path = tmp_path / "schema.json"
+    joblib.dump(scaler, scaler_path)
+    schema_path.write_text(json.dumps(schema), encoding="utf-8")
+
+    X_proj = domain_constraints.project_adversarial_examples(X_adv_s, X_orig_s, scaler, schema)
+    np.save(adv_dir / "idsgan.npy", X_proj.astype(np.float32))
+    np.save(adv_dir / "idsgan_orig.npy", X_orig_s.astype(np.float32))
+    np.save(adv_dir / "idsgan_y.npy", np.array([1, 1], dtype=np.int64))
+    np.save(adv_dir / "idsgan_y_pred_clean.npy", np.array([1, 1], dtype=np.int64))
+    np.save(adv_dir / "idsgan_y_pred_adv.npy", np.array([0, 1], dtype=np.int64))
+
+    files = audit_attacks.discover_attack_files(adv_dir)
+    assert [p.name for p in files] == ["idsgan.npy"]
+
+    summary_df, _, full_report = audit_attacks.audit_attack_directory(
+        adv_dir=adv_dir,
+        splits_dir=splits_dir,
+        scaler_path=scaler_path,
+        schema_path=schema_path,
+        compute_asr=False,
+        key_features=("Flow Duration",),
+    )
+    assert full_report["n_attack_files"] == 1
+    row = summary_df.set_index("attack_file").loc["idsgan.npy"]
+    assert row["subset"] == "val"
+    assert row["mode"] == "blackbox_constrained"
+    assert row["overall_pass_rate"] == pytest.approx(1.0)

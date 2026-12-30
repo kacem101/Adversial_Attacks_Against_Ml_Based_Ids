@@ -99,12 +99,19 @@ def wrap_with_art(model: Any, input_shape: tuple[int, ...], clip_values: tuple[f
 def _to_probabilities(estimator: Any, X: np.ndarray) -> np.ndarray:
     """Return an (n, 2) probability matrix from either a raw or ART classifier."""
     X = np.asarray(X, dtype=np.float32)
+    if len(X) == 0:
+        return np.empty((0, 2), dtype=np.float64)
     if isinstance(estimator, nn.Module):
         estimator.eval()
+        try:
+            dev = next(estimator.parameters()).device
+        except StopIteration:
+            dev = torch.device("cpu")
         chunks = []
         with torch.no_grad():
             for start in range(0, len(X), 8192):
-                chunks.append(estimator(torch.from_numpy(X[start : start + 8192])).numpy())
+                xb = torch.from_numpy(X[start : start + 8192]).to(dev)
+                chunks.append(estimator(xb).detach().cpu().numpy())
         raw = np.concatenate(chunks, axis=0)
     elif hasattr(estimator, "predict_proba"):
         raw = np.asarray(estimator.predict_proba(X))

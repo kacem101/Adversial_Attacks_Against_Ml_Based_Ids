@@ -1,9 +1,9 @@
 # Report Section 3 — Black-Box Surrogate Transfer, ZOO & IDSGAN Evasion
 
 **Owner:** Member 3 (Black-Box & IDSGAN Lead)
-**Modules:** [`attacks/blackbox_attacks.py`](../attacks/blackbox_attacks.py), [`attacks/idsgan.py`](../attacks/idsgan.py), [`notebooks/Member3_Blackbox_Colab.ipynb`](../notebooks/Member3_Blackbox_Colab.ipynb), [`tests/test_blackbox_attacks.py`](../tests/test_blackbox_attacks.py)
-**Execution Environment (Colab Notebook):** `Python 3.13.18`, `torch 2.14.1+cu130` (`cuda: True`)
-**Artifacts:** `models/checkpoints/shadow_surrogate.{pt,json}`, `models/checkpoints/idsgan.{pt,json}`, `attacks/generated_adv/{surrogate_transfer,zoo_rf,zoo_ann,zoo_cnn,zoo_ensemble,idsgan}*`
+**Modules:** [`attacks/blackbox_attacks.py`](../attacks/blackbox_attacks.py), [`attacks/idsgan.py`](../attacks/idsgan.py), [`attacks/train_augmentation.py`](../attacks/train_augmentation.py), [`notebooks/Member3_Blackbox_Colab.ipynb`](../notebooks/Member3_Blackbox_Colab.ipynb), [`notebooks/Member3_train_aug_colab.ipynb`](../notebooks/Member3_train_aug_colab.ipynb), [`tests/test_blackbox_attacks.py`](../tests/test_blackbox_attacks.py), [`tests/test_train_augmentation.py`](../tests/test_train_augmentation.py)
+**Execution Environment (Colab Notebooks):** `Python 3.13.18`, `torch 2.14.1+cu130` (`cuda: True`, Tesla T4)
+**Artifacts:** `models/checkpoints/shadow_surrogate.{pt,json}`, `models/checkpoints/idsgan.{pt,json}`, `attacks/generated_adv/{surrogate_transfer,zoo_rf,zoo_ann,zoo_cnn,zoo_ensemble,idsgan}*`, `defenses/train_aug/m3_surrogate_{train.npy,train_y.npy,metadata.json}`
 
 ---
 
@@ -14,7 +14,7 @@ All black-box runs operate in Member 1's `StandardScaler` space (`68` ordered fe
 | Split / Asset | Shape Observed in Notebook | Role in Member 3 Pipeline |
 |---|---|---|
 | `X_train_shadow` / `y_train_shadow` | `(361530, 68)` | Exclusive training set for Shadow Surrogate (`X_val`/`y_val` unused) |
-| `X_train_main` / `y_train_main` | `(1433391, 68)` | Malicious rows (`y == 1`) only used to train IDSGAN |
+| `X_train_main` / `y_train_main` | `(1433391, 68)` | Malicious rows (`y == 1`) only used to train IDSGAN and craft Day-5 `rf_adv` train-only surrogate augmentation (`243,928` malicious rows) |
 | `X_val` / `y_val` | `(391157, 68)` | IDSGAN Day-3 Go/No-Go evaluation only (`61,619` malicious rows) |
 | `X_test` / `y_test` | `(388186, 68)` | Surrogate PGD transfer evaluation (`60,090` malicious rows) |
 | `X_test_mal_1k` / `y_test_mal_1k` | `(1000, 68)` | Exclusive subset for query-limited `ZooAttack` (`max_iter=50`) |
@@ -86,13 +86,34 @@ Recorded notebook output from `run_and_evaluate_zoo(..., max_iter=50, scaler=sca
 
 ---
 
-## 3.6 Unit Test & Merge-Gate Verification
+## 3.6 Train-Only Surrogate Augmentation for `rf_adv` (`X_train_main` Only)
 
-- **Colab Notebook Unit Tests (`!python -m pytest tests/test_blackbox_attacks.py -v`):**
-  - `25 passed, 1 warning in 6.88s` (`Python 3.13.18`, `pytest-9.2.0`).
-  - The single `UserWarning` (`ZOO expected 1000 rows in X_test_mal_1k, got 12`) is the expected guardrail triggered by the synthetic 12-row fixture in `test_zoo_interface_mocked_and_shape_preserving`.
+To unblock Member 5's offline Random Forest augmentation (`defenses.defenses.train_augmented_rf`) without any validation or test leakage, [`attacks/train_augmentation.py`](../attacks/train_augmentation.py) was implemented and executed in [`Member3_train_aug_colab.ipynb`](../notebooks/Member3_train_aug_colab.ipynb) (`branch: member3/day5-train-augmentation`):
+
+- **Strict Split Isolation:** Only `X_train_main` / `y_train_main` (`1,433,391` rows, `243,928` malicious) is loaded; `X_val`, `y_val`, `X_test`, and `X_test_mal_1k` are never accessed (`train_only = true`, `validation_data_used = false`, `test_data_used = false`). The generator uses `models/checkpoints/shadow_surrogate.pt` (`trained_on = "X_train_shadow only"`).
+- **Artifact Isolation:** Outputs are written to `defenses/train_aug/` instead of `attacks/generated_adv/` so `evaluation/master_benchmark.py` and `constraints/audit_attacks.py` auto-discovery never mixes train augmentation samples with test/val evaluations.
+- **Generation & Export Summary (`defenses/train_aug/m3_surrogate_metadata.json`):**
+
+| Metric / Field | Observed Value |
+|---|---|
+| Generation method / budget | `shadow_surrogate_pgd` (`method="pgd"`, `epsilon=0.10`, `apply_constraints=true`, `seed=42`) |
+| Selected malicious rows (`X_train_main`) | `30,000` (out of `243,928` malicious rows) |
+| Skipped pre-generation (not surrogate TP) | `432` |
+| Generated / Accepted / Rejected | `29,568` / `29,568` / `0` |
+| Output `m3_surrogate_train.npy` | `(29568, 68)`, `float32`, `all_finite = true` (`8,042,624` bytes) |
+| Output `m3_surrogate_train_y.npy` | `(29568,)`, `int64`, `label_distribution = {"1": 29568}` (`236,672` bytes) |
+| Realism audit (`audit_realism`) | `overall_pass_rate = 1.0` (`immutability = 1.0`, `max_abs_drift = 0.0`, `bounds = 1.0`, `integer = 1.0`, `derived_rate = 1.0`, `non_negativity = 1.0`, `sentinel = 1.0`; `12` pre-existing `baseline_orig_violating_rows` in clean source) |
+| Surrogate evasion (`shadow_surrogate.pt` only) | `46.14%` (`13,642 / 29,568` TP samples flipped to `Benign`; `max_linf_perturbation = 77.8354`) |
+
+---
+
+## 3.7 Unit Test & Merge-Gate Verification
+
+- **Colab Notebook Unit Tests:**
+  - `!python -m pytest tests/test_blackbox_attacks.py -v`: `25 passed, 1 warning in 6.88s` (`Python 3.13.18`, `pytest-9.2.0`). The single `UserWarning` (`ZOO expected 1000 rows in X_test_mal_1k, got 12`) is the expected guardrail triggered by the synthetic 12-row fixture in `test_zoo_interface_mocked_and_shape_preserving`.
+  - `!python -m pytest tests/test_train_augmentation.py -v` (`Member3_train_aug_colab.ipynb`): `4 passed in 7.27s` (`Python 3.13.18`, `pytest-9.2.0`), verifying split isolation (`train_main` only), schema constraints, immutability preservation, metadata flags, `NaN`/`Inf` row rejection, and compatibility with `defenses.defenses.train_augmented_rf`.
 - **Local Merge-Gate Check (`pytest tests/test_shapes.py -v`):**
   - `6 passed in 2.46s` (verifying directories, config invariants, frozen 68-feature schema, TP-ASR helper, `X_sample`, and frozen splits).
 - **Pending Work:**
-  - **Day 5 Adaptive Black-Box Runs:** Evaluate surrogate transfer and ZOO against defended models (`rf_adv`, `ann_adv`, `cnn_adv`, `restricted_*`, `ensemble_hardened`) once Member 5 and Member 1 populate `defenses/hardened_models/`.
-  - **Day 6–7 Finalization:** Prepare 2–3 presentation slides, merge via a scoped Member 3 branch with Git LFS, and run `python evaluation/master_benchmark.py --eval-only`.
+  - **Day 5 Adaptive Black-Box Runs (Optional / If Time):** Evaluate surrogate transfer and ZOO against defended models (`rf_adv`, `ann_adv`, `cnn_adv`, `restricted_*`, `ensemble_hardened`) in `defenses/hardened_models/`.
+  - **Day 6–7 Finalization:** Push `defenses/train_aug/` via Git LFS + PR for Member 5, finalize slides, and integrate final numbers once `python evaluation/master_benchmark.py --eval-only` runs.

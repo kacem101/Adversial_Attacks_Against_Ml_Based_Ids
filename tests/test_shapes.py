@@ -283,7 +283,12 @@ def test_defenses_mask_and_restricted_wrapper() -> None:
 
 def test_master_benchmark_metric_helpers() -> None:
     """Validate Member 5 benchmark metric helpers (no real artifacts written)."""
-    from evaluation.master_benchmark import _binary_metrics, _per_family_metrics, _require_file
+    from evaluation.master_benchmark import (
+        _binary_metrics,
+        _is_mal1k_attack,
+        _per_family_metrics,
+        _require_file,
+    )
 
     y_true = np.array([0, 0, 1, 1, 1], dtype=np.int64)
     y_pred = np.array([0, 1, 1, 0, 1], dtype=np.int64)
@@ -318,6 +323,39 @@ def test_master_benchmark_metric_helpers() -> None:
         assert "Member X" in msg
         assert "definitely_missing_artifact.npy" in msg
 
+    # Regression: deepfool/zoo/mal1k sets belong to X_test_mal_1k (audit_attacks.py rule).
+    assert _is_mal1k_attack("ann_baseline_deepfool_constrained") is True
+    assert _is_mal1k_attack("cnn_baseline_zoo_eps0.10_constrained") is True
+    assert _is_mal1k_attack("ann_baseline_pgd_eps0.10_constrained_mal1k") is True
+    assert _is_mal1k_attack("ann_baseline_pgd_eps0.10_constrained") is False
+    assert _is_mal1k_attack("ann_baseline_fgsm_eps0.05_unconstrained") is False
+
+
+def test_restricted_torch_model_trains_with_mask() -> None:
+    """Member 5 fix: restricted torch training runs on tiny stand-in data (masked, weighted)."""
+    try:
+        import torch  # noqa: F401
+    except Exception:
+        _skip("torch not installed; skipping restricted torch training smoke test.")
+    try:
+        from models.wrappers import build_ann_classifier  # noqa: F401
+    except Exception:
+        _skip("M1 wrappers/ART deps unavailable; skipping restricted torch training smoke test.")
+
+    from defenses.defenses import train_restricted_feature_model
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(64, 8)).astype(np.float32)
+    y = np.array([0] * 54 + [1] * 10, dtype=np.int64)  # imbalanced like IDS
+    wrapper = train_restricted_feature_model("ann", X, y, dropped_indices=[1, 3])
+    assert wrapper.dropped_indices_ == [1, 3]
+    preds = wrapper.predict(X)
+    assert preds.shape == (64,)
+    assert set(np.unique(preds).tolist()).issubset({0, 1})
+    # Ensure mask is actually applied (dropped cols zeroed in wrapper transform).
+    masked = wrapper._mask(X)
+    assert np.allclose(masked[:, [1, 3]], 0.0)
+
 
 def _run_standalone() -> int:
     tests = [
@@ -329,6 +367,7 @@ def _run_standalone() -> int:
         test_frozen_splits_integrity,
         test_defenses_mask_and_restricted_wrapper,
         test_master_benchmark_metric_helpers,
+        test_restricted_torch_model_trains_with_mask,
     ]
     passed = 0
     skipped = 0

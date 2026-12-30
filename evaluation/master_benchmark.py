@@ -215,7 +215,7 @@ def _load_restricted_torch_model(path: Path, n_features: int) -> Any:
     from defenses.defenses import RestrictedFeatureClassifier
     from models.wrappers import build_ann_classifier, build_cnn_classifier
 
-    payload = torch.load(path, map_location="cpu", weights_only=False)
+    payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(payload, dict) or "state_dict" not in payload:
         # Plain state_dict fallback (no mask metadata) - cannot guess mask.
         raise ValueError(
@@ -320,18 +320,105 @@ def _load_model_bundle() -> dict[str, Any]:
     return models
 
 
+_HELPER_SUFFIXES: tuple[str, ...] = (
+    "_idx.npy",
+    "_labels.npy",
+    "_y.npy",
+    "_orig.npy",
+    "_y_pred_clean.npy",
+    "_y_pred_adv.npy",
+    "_y_pred.npy",
+)
+
+
 def _discover_adversarial_sets() -> list[Path]:
     if not config.GENERATED_ADV_DIR.exists():
         return []
     files = []
     for path in sorted(config.GENERATED_ADV_DIR.glob("*.npy")):
         name = path.name.lower()
-        if name.endswith("_idx.npy") or name.endswith("_labels.npy") or name.endswith("_y.npy"):
-            continue
-        if "tp_idx" in name:
+        if "tp_idx" in name or name.endswith(_HELPER_SUFFIXES):
             continue
         files.append(path)
     return files
+
+
+def _evaluate_sidecar_adversarial_set(
+    adv_path: Path,
+    orig_path: Path,
+    models: dict[str, Any],
+    loaded_names: list[str],
+) -> list[dict[str, Any]]:
+    """Evaluate an M3 sidecar-paired adversarial array (`<stem>_orig.npy` + `<stem>_y.npy`).
+
+    Keeps split origin explicit (e.g., IDSGAN generated on `X_val` stays tagged
+    `subset=val_malicious`, `scenario=blackbox_val` so it never mixes with `X_test`).
+    """
+    stem = adv_path.stem
+    low = stem.lower()
+    X_adv = np.asarray(np.load(adv_path, allow_pickle=False), dtype=np.float32)
+    X_orig = np.asarray(np.load(orig_path, allow_pickle=False), dtype=np.float32)
+    if X_adv.ndim != 2 or X_orig.shape != X_adv.shape:
+        raise ValueError(
+            f"Sidecar shape mismatch for {adv_path.name}: adv={X_adv.shape} vs orig={X_orig.shape}."
+        )
+
+    y_path = adv_path.with_name(f"{stem}_y.npy")
+    y_tp = np.asarray(
+        np.load(_require_file(y_path, "Member 3", f"labels for {adv_path.name}"), allow_pickle=False),
+        dtype=np.int64,
+    ).reshape(-1)
+    if len(y_tp) != len(X_adv):
+        raise ValueError(
+            f"Sidecar label length mismatch for {adv_path.name}: y={len(y_tp)} vs adv={len(X_adv)}."
+        )
+
+    meta_path = adv_path.with_name(f"{stem}.meta.json")
+    meta: dict[str, Any] = {}
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    attack_name = str(meta.get("attack_name") or stem)
+
+    if "idsgan" in low:
+        subset_name = "val_malicious"
+        source_model_name = "idsgan"
+        scenario = "blackbox_val"
+        targets = [(tname, "transfer") for tname in loaded_names]
+    elif low.startswith("zoo_"):
+        subset_name = "test_mal_1k"
+        target_slug = low[len("zoo_") :]
+        candidate = f"{target_slug}_baseline"
+        source_model_name = stem
+        scenario = "blackbox_zoo"
+        targets = [(candidate, "native")] if candidate in models else []
+    else:
+        subset_name = "test_mal_1k" if _is_mal1k_attack(stem) else "test"
+        source_model_name = "shadow_surrogate"
+        scenario = "adaptive" if "adaptive" in low else "blackbox_transfer"
+        targets = [(tname, "transfer") for tname in loaded_names]
+
+    rows: list[dict[str, Any]] = []
+    for target_model_name, evaluation_mode in targets:
+        model = models[target_model_name]
+        pred_clean_tp, _ = _predict_labels_and_scores(model, X_orig)
+        pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
+        asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
+        n_tp = int(np.sum((y_tp == 1) & (pred_clean_tp == 1)))
+        rows.append(
+            {
+                "model": target_model_name,
+                "source_model": source_model_name,
+                "evaluation_mode": evaluation_mode,
+                "attack_file": adv_path.name,
+                "attack_name": attack_name,
+                "scenario": scenario,
+                "subset": subset_name,
+                "family": "ALL",
+                "n_tp_family": n_tp,
+                "asr_tp_only": float(asr),
+            }
+        )
+    return rows
 
 
 def _is_mal1k_attack(stem: str) -> bool:
@@ -372,6 +459,11 @@ def _evaluate_adversarial_sets(
 
     for adv_path in adv_files:
         stem = adv_path.stem
+        orig_path = adv_path.with_name(f"{stem}_orig.npy")
+        if orig_path.exists():
+            rows.extend(_evaluate_sidecar_adversarial_set(adv_path, orig_path, models, loaded_names))
+            continue
+
         # Identify source model from filename prefix.
         source_model_name = None
         for candidate in loaded_names:
@@ -632,9 +724,11 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
     non_adaptive_rows = [r for r in asr_rows if r.get("scenario") == "non_adaptive"]
     transfer_rows = [r for r in asr_rows if r.get("scenario") == "non_adaptive_transfer"]
     adaptive_rows = [r for r in asr_rows if r.get("scenario") == "adaptive"]
+    blackbox_rows = [r for r in asr_rows if str(r.get("scenario", "")).startswith("blackbox_")]
     _write_csv(config.RESULTS_DIR / "master_asr_non_adaptive.csv", non_adaptive_rows, asr_fields)
     _write_csv(config.RESULTS_DIR / "master_asr_transfer.csv", transfer_rows, asr_fields)
     _write_csv(config.RESULTS_DIR / "master_asr_adaptive.csv", adaptive_rows, asr_fields)
+    _write_csv(config.RESULTS_DIR / "master_asr_blackbox.csv", blackbox_rows, asr_fields)
 
     _plot_clean_metrics(clean_rows, config.RESULTS_DIR / "master_clean_metrics.png")
     _plot_asr(asr_rows, config.RESULTS_DIR / "master_asr_tp_only.png")
@@ -657,6 +751,7 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
             "asr_non_adaptive_csv": str(config.RESULTS_DIR / "master_asr_non_adaptive.csv"),
             "asr_transfer_csv": str(config.RESULTS_DIR / "master_asr_transfer.csv"),
             "asr_adaptive_csv": str(config.RESULTS_DIR / "master_asr_adaptive.csv"),
+            "asr_blackbox_csv": str(config.RESULTS_DIR / "master_asr_blackbox.csv"),
             "clean_plot": str(config.RESULTS_DIR / "master_clean_metrics.png"),
             "asr_plot": str(config.RESULTS_DIR / "master_asr_tp_only.png"),
         },

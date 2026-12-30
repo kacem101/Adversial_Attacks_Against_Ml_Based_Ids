@@ -49,9 +49,56 @@ KEY_TRANSLATION_FEATURES: tuple[str, ...] = (
 )
 
 
+_HELPER_SUFFIXES: tuple[str, ...] = (
+    "_idx.npy",
+    "_labels.npy",
+    "_y.npy",
+    "_orig.npy",
+    "_y_pred_clean.npy",
+    "_y_pred_adv.npy",
+    "_y_pred.npy",
+)
+
+_NON_MODEL_TAGS: frozenset[str] = frozenset({"surrogate+transfer", "transfer"})
+
+_SIDECAR_ZOO_RE = re.compile(r"^zoo_(?P<target>rf|ann|cnn|ensemble)$", re.IGNORECASE)
+
+
 def parse_attack_filename(filename: str) -> dict[str, Any]:
-    """Parse `<model>_<method>[_eps<val>]_<mode>.npy` into structured metadata."""
+    """Parse white-box `<model>_<method>[_eps<val>]_<mode>.npy` and M3 sidecar names."""
     stem = Path(filename).stem
+    low = stem.lower()
+
+    if low == "idsgan":
+        return {
+            "stem": stem,
+            "model": "surrogate+transfer",
+            "method": "idsgan",
+            "epsilon": None,
+            "mode": "blackbox_constrained",
+            "subset": "val",
+        }
+    if low == "surrogate_transfer":
+        return {
+            "stem": stem,
+            "model": "transfer",
+            "method": "surrogate",
+            "epsilon": None,
+            "mode": "blackbox_constrained",
+            "subset": "test",
+        }
+    zoo_match = _SIDECAR_ZOO_RE.match(stem)
+    if zoo_match:
+        target = zoo_match.group("target").lower()
+        return {
+            "stem": stem,
+            "model": f"{target}_baseline",
+            "method": "zoo",
+            "epsilon": None,
+            "mode": "blackbox_constrained",
+            "subset": "mal1k",
+        }
+
     match = _FILENAME_RE.match(stem)
     if not match:
         return {
@@ -60,12 +107,12 @@ def parse_attack_filename(filename: str) -> dict[str, Any]:
             "method": "unknown",
             "epsilon": None,
             "mode": "unknown",
-            "subset": "mal1k" if any(k in stem.lower() for k in ("deepfool", "zoo", "mal1k")) else "test",
+            "subset": "mal1k" if any(k in low for k in ("deepfool", "zoo", "mal1k")) else "test",
         }
 
     method = match.group("method").lower()
     eps_raw = match.group("eps")
-    subset = "mal1k" if (method in ("deepfool", "zoo") or "mal1k" in stem.lower()) else "test"
+    subset = "mal1k" if (method in ("deepfool", "zoo") or "mal1k" in low) else "test"
     return {
         "stem": stem,
         "model": match.group("model"),
@@ -77,13 +124,13 @@ def parse_attack_filename(filename: str) -> dict[str, Any]:
 
 
 def discover_attack_files(adv_dir: Path = config.GENERATED_ADV_DIR) -> list[Path]:
-    """Return sorted adversarial `.npy` files, excluding index/label helper arrays."""
+    """Return sorted adversarial `.npy` files, excluding index/label/sidecar helper arrays."""
     if not adv_dir.is_dir():
         return []
     files: list[Path] = []
     for path in sorted(adv_dir.glob("*.npy")):
         low = path.name.lower()
-        if "tp_idx" in low or low.endswith(("_idx.npy", "_labels.npy", "_y.npy")):
+        if "tp_idx" in low or low.endswith(_HELPER_SUFFIXES):
             continue
         files.append(path)
     return files
@@ -95,7 +142,18 @@ def resolve_clean_base(
     splits_dir: Path,
     cache: dict[str, Any],
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
-    """Load and cache clean TP-aligned `(X_orig, y_orig, family_orig)` for an attack file."""
+    """Load and cache clean aligned `(X_orig, y_orig, family_orig)` for an attack file.
+
+    Prefers explicit M3 sidecar arrays (`<stem>_orig.npy` + optional `<stem>_y.npy`)
+    when present so split alignment (e.g. IDSGAN on `X_val`) is never guessed.
+    """
+    sidecar_orig = adv_dir / f"{meta['stem']}_orig.npy"
+    if sidecar_orig.exists():
+        X_orig = np.load(sidecar_orig, allow_pickle=False).astype(np.float32)
+        sidecar_y = adv_dir / f"{meta['stem']}_y.npy"
+        y_orig = np.load(sidecar_y, allow_pickle=False) if sidecar_y.exists() else None
+        return X_orig, y_orig, None
+
     model = meta["model"]
     subset = meta["subset"]
     cache_key = f"{model}::{subset}"
@@ -146,12 +204,13 @@ def _compute_optional_asr(
     y_orig: np.ndarray | None,
     X_adv: np.ndarray,
     model_cache: dict[str, Any],
+    schema_path: Path = config.FEATURE_SCHEMA_PATH,
 ) -> float | None:
     """Compute TP-only ASR when the matching baseline/defended model checkpoint exists."""
-    if y_orig is None:
+    if y_orig is None or model_name in _NON_MODEL_TAGS:
         return None
     if model_name not in model_cache:
-        model_cache[model_name] = _try_load_model(model_name)
+        model_cache[model_name] = _try_load_model(model_name, schema_path=schema_path)
     model = model_cache[model_name]
     if model is None:
         return None
@@ -176,19 +235,39 @@ def _compute_optional_asr(
     return compute_tp_asr(np.asarray(y_orig), y_clean, y_adv)
 
 
-def _try_load_model(model_name: str) -> Any | None:
+def _try_load_model(
+    model_name: str,
+    schema_path: Path = config.FEATURE_SCHEMA_PATH,
+) -> Any | None:
     try:
+        from evaluation.master_benchmark import _load_restricted_torch_model
         from models.wrappers import (
+            SoftVotingEnsemble,
             build_ann_classifier,
             build_cnn_classifier,
+            load_baseline_models,
             load_torch_model,
         )
 
-        schema = load_feature_schema()
+        schema = load_feature_schema(schema_path)
         n_features = len(schema["ordered_features"])
+        if model_name == "ensemble_baseline":
+            baselines = load_baseline_models(
+                config.CHECKPOINTS_DIR, suffix="baseline", input_dim=n_features
+            )
+            return SoftVotingEnsemble(
+                estimators=[
+                    ("rf", baselines["rf"]),
+                    ("ann", baselines["ann"]),
+                    ("cnn", baselines["cnn"]),
+                ],
+                weights=[1.0, 1.0, 1.0],
+            )
         for root in (config.CHECKPOINTS_DIR, config.HARDENED_MODELS_DIR):
             pt_path = root / f"{model_name}.pt"
             if pt_path.exists():
+                if "restricted" in model_name:
+                    return _load_restricted_torch_model(pt_path, n_features=n_features)
                 builder = build_ann_classifier if "ann" in model_name else build_cnn_classifier
                 return load_torch_model(pt_path, builder, input_dim=n_features)
             jb_path = root / f"{model_name}.joblib"
@@ -273,7 +352,9 @@ def audit_attack_directory(
 
         linf = np.max(np.abs(X_adv.astype(np.float64) - X_orig.astype(np.float64)), axis=1)
         asr = (
-            _compute_optional_asr(meta["model"], X_orig, y_orig, X_adv, model_cache)
+            _compute_optional_asr(
+                meta["model"], X_orig, y_orig, X_adv, model_cache, schema_path=schema_path
+            )
             if compute_asr
             else None
         )

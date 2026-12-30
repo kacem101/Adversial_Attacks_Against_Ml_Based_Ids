@@ -1,0 +1,153 @@
+{
+  "noise_dim": 16,
+  "hidden_dims": [
+    128,
+    128
+  ],
+  "perturb_scale": 0.1,
+  "n_features": 68,
+  "n_immutable": 24,
+  "n_generated": 29,
+  "history": [
+    {
+      "epoch": 1,
+      "critic_loss": -4.894395511652179,
+      "generator_loss": 14.766860048394454
+    },
+    {
+      "epoch": 2,
+      "critic_loss": -53.529220292548175,
+      "generator_loss": 82.07605605376393
+    },
+    {
+      "epoch": 3,
+      "critic_loss": -71.78128833931034,
+      "generator_loss": 114.8800305271648
+    },
+    {
+      "epoch": 4,
+      "critic_loss": -66.57502325442658,
+      "generator_loss": 106.6947659141139
+    },
+    {
+      "epoch": 5,
+      "critic_loss": -55.35687154080687,
+      "generator_loss": 89.45621075055986
+    },
+    {
+      "epoch": 6,
+      "critic_loss": -57.17150091924587,
+      "generator_loss": 95.48462745264956
+    },
+    {
+      "epoch": 7,
+      "critic_loss": -59.0600970893347,
+      "generator_loss": 99.24979581330952
+    },
+    {
+      "epoch": 8,
+      "critic_loss": -60.89579896365895,
+      "generator_loss": 103.35869642327593
+    },
+    {
+      "epoch": 9,
+      "critic_loss": -60.13006638679184,
+      "generator_loss": 101.57008811549136
+    },
+    {
+      "epoch": 10,
+      "critic_loss": -60.30909848012844,
+      "generator_loss": 101.69210392018263
+    },
+    {
+      "epoch": 11,
+      "critic_loss": -60.523252266795694,
+      "generator_loss": 102.36972367136102
+    },
+    {
+      "epoch": 12,
+      "critic_loss": -60.79692265165954,
+      "generator_loss": 102.98804297196237
+    },
+    {
+      "epoch": 13,
+      "critic_loss": -60.57392367194681,
+      "generator_loss": 101.20087500766934
+    },
+    {
+      "epoch": 14,
+      "critic_loss": -61.05754755324676,
+      "generator_loss": 103.81774115311472
+    },
+    {
+      "epoch": 15,
+      "critic_loss": -59.14912006233921,
+      "generator_loss": 98.81721500576478
+    },
+    {
+      "epoch": 16,
+      "critic_loss": -60.6652138373431,
+      "generator_loss": 101.8764962447317
+    },
+    {
+      "epoch": 17,
+      "critic_loss": -61.21743366898609,
+      "generator_loss": 103.37640027497945
+    },
+    {
+      "epoch": 18,
+      "critic_loss": -61.5362011805302,
+      "generator_loss": 103.73253312036005
+    },
+    {
+      "epoch": 19,
+      "critic_loss": -61.61477387452326,
+      "generator_loss": 103.36022812692742
+    },
+    {
+      "epoch": 20,
+      "critic_loss": -61.502294612531905,
+      "generator_loss": 103.25786754348515
+    }
+  ],
+  "status": "passed",
+  "seed": 42,
+  "fail_reason": null,
+  "evaluation": {
+    "realism_pass_rate": 1.0,
+    "immutability_pass_rate": 1.0,
+    "mode_collapse": {
+      "unique_ratio": 0.9352472451678865,
+      "std_ratio": 0.4740283071566712,
+      "gen_unique_ratio": 0.9352472451678865,
+      "gen_std_ratio": 1.193696997002029,
+      "delta_unique_ratio": 0.9662117204109122,
+      "delta_std_ratio": 0.4740283071566712,
+      "perturb_scale": 0.1,
+      "n_generated": 61619.0,
+      "min_unique_ratio": 0.1,
+      "min_std_ratio": 0.05
+    },
+    "evasion": {
+      "rf": {
+        "n_tp": 61319,
+        "asr": 0.43914610479622956
+      },
+      "ann": {
+        "n_tp": 60497,
+        "asr": 0.5401424864042845
+      },
+      "cnn": {
+        "n_tp": 58537,
+        "asr": 0.06086748552197755
+      },
+      "ensemble": {
+        "n_tp": 61084,
+        "asr": 0.40387008054482354
+      }
+    },
+    "recommendation": "IDSGAN passed Day-3 go/no-go; generation may continue."
+  },
+  "model_class_g": "IDSGANGenerator",
+  "model_class_c": "IDSGANCritic"
+}

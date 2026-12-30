@@ -10,7 +10,7 @@ See [Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md](Adversarial_Attacks_ML_IDS_7Day
 | :--- | :--- | :--- |
 | **Member 1** | `data/data_pipeline.py`, `models/wrappers.py`, `defenses/defenses.py` | Leakage-free session-grouped splits, train-only scaler/imputer, RF/ANN/CNN baselines, Hardened Ensemble |
 | **Member 2** | `attacks/whitebox_attacks.py` | Unconstrained, constrained, and adaptive white-box FGSM / PGD / DeepFool attacks |
-| **Member 3** | `attacks/blackbox_attacks.py` | Shadow-trained surrogate transfer, query-limited ZOO (`1k` subset), IDSGAN (WGAN) |
+| **Member 3** | `attacks/blackbox_attacks.py`, `attacks/idsgan.py` | Shadow-trained surrogate transfer, query-limited ZOO (`1k` subset), IDSGAN (WGAN). See [docs/MEMBER3.md](docs/MEMBER3.md). |
 | **Member 4** | `constraints/feature_schema.json`, `constraints/domain_constraints.py`, `constraints/realism_auditor.py` | Frozen schema, 4-step semantic projector, functional consistency audit & raw-unit epsilon table |
 | **Member 5** | `tests/test_shapes.py`, `defenses/defenses.py`, `evaluation/master_benchmark.py` | Merge-gate tests, ART `AdversarialTrainer`, offline-augmented RF, Restricted-Feature models, master tables/plots |
 
@@ -25,7 +25,10 @@ See [Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md](Adversarial_Attacks_ML_IDS_7Day
 ├── requirements.txt                # Locked core ML/AML dependencies
 ├── config.py                       # Centralized paths, random seed, split ratios, and epsilon budgets
 ├── tests/
-│   └── test_shapes.py              # Shape, NaN/Inf, schema, and scaler-range checks
+│   ├── test_shapes.py              # Shape, NaN/Inf, schema, and scaler-range checks
+│   └── test_blackbox_attacks.py    # Member 3 unit tests (synthetic; run later)
+├── notebooks/
+│   └── Member3_Blackbox_Colab.ipynb
 ├── data/
 │   ├── data_pipeline.py
 │   ├── raw/                        # Local raw CIC-IDS2017 CSVs (gitignored)
@@ -39,7 +42,8 @@ See [Adversarial_Attacks_ML_IDS_7Day_Plan-v2.md](Adversarial_Attacks_ML_IDS_7Day
 │   └── realism_auditor.py
 ├── attacks/
 │   ├── whitebox_attacks.py
-│   ├── blackbox_attacks.py
+│   ├── blackbox_attacks.py         # Member 3: surrogate, ZOO, export, CLI
+│   ├── idsgan.py                   # Member 3: WGAN-GP generator/critic
 │   └── generated_adv/
 ├── defenses/
 │   ├── defenses.py

@@ -1,0 +1,119 @@
+{
+  "member": "M3",
+  "generation_method": "shadow_surrogate_pgd",
+  "source_dataset": "X_train_main",
+  "train_only": true,
+  "validation_data_used": false,
+  "test_data_used": false,
+  "random_seed": 42,
+  "n_original_malicious_samples": 243928,
+  "n_selected_malicious_samples": 30000,
+  "n_generated_samples": 29568,
+  "n_accepted_samples": 29568,
+  "n_rejected_samples": 0,
+  "n_skipped_non_tp_samples": 432,
+  "rejection_reasons": {
+    "filtered_before_generation_not_surrogate_tp": 432
+  },
+  "feature_count": 68,
+  "label_distribution": {
+    "1": 29568
+  },
+  "attack_success_rate": 0.4613771645021645,
+  "attack_success_details": {
+    "evaluated_against": "shadow_surrogate (NOT target IDS)",
+    "valid_generated_samples": 29568,
+    "surrogate_true_positive_samples": 29568,
+    "successful_evasion_samples": 13642,
+    "benign_predictions_after_attack": 13642,
+    "asr_over_valid_generated": 0.4613771645021645,
+    "surrogate_tp_only_asr": 0.4613771645021645
+  },
+  "domain_constraint_results": {
+    "constraints_applied": true,
+    "immutability": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "max_abs_drift": 0.0
+    },
+    "bounds": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "integer_consistency": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "derived_rate_consistency": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "max_rel_errors": {
+        "Flow Bytes/s": 0.041748527445490846,
+        "Flow Packets/s": 0.001501992036103475,
+        "Fwd Packets/s": 0.0014298639830688797,
+        "Bwd Packets/s": 0.0002889573510899829,
+        "Fwd Packet Length Mean": 2.9340846481318295e-06,
+        "Bwd Packet Length Mean": 5.596334763898388e-06,
+        "Avg Fwd Segment Size": 2.9340846481318295e-06,
+        "Avg Bwd Segment Size": 5.596334763898388e-06,
+        "Average Packet Size": 1.570507392142472e-06,
+        "Packet Length Variance": 0.024534659456220353,
+        "Down/Up Ratio": 3.750675858782415e-08,
+        "Subflow Fwd Packets": 1.981220075160521e-07,
+        "Subflow Fwd Bytes": 2.2745040195492063e-05,
+        "Subflow Bwd Packets": 3.274650062223827e-07,
+        "Subflow Bwd Bytes": 0.0005127989134052768
+      }
+    },
+    "non_negativity": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "baseline_orig_violating_rows": 12
+    },
+    "sentinel_preservation": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "max_scaled_immutable_drift": 0.0
+  },
+  "realism_audit_summary": {
+    "overall_pass_rate": 1.0,
+    "all_finite": true,
+    "n_samples": 29568,
+    "n_features": 68,
+    "tol": 0.001
+  },
+  "model_checkpoint_used": "models/checkpoints/shadow_surrogate.pt",
+  "surrogate_checkpoint_metadata": {
+    "model_class": "TabularANN",
+    "trained_on": "X_train_shadow only",
+    "epochs": 12,
+    "seed": 42
+  },
+  "generation_parameters": {
+    "method": "pgd",
+    "epsilon": 0.1,
+    "max_samples": 30000,
+    "attack_all_malicious": false,
+    "apply_constraints": true,
+    "max_linf_perturbation": 77.8353500366211
+  },
+  "output_files": {
+    "X_adv": "defenses/train_aug/m3_surrogate_train.npy",
+    "y_adv": "defenses/train_aug/m3_surrogate_train_y.npy",
+    "metadata": "defenses/train_aug/m3_surrogate_metadata.json"
+  },
+  "timestamp": "2026-12-30T17:05:44.748639+00:00"
+}

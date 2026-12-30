@@ -417,6 +417,98 @@ def test_adversarial_training_uses_balanced_class_weights() -> None:
     assert np.isclose(weights[1], 32.0 / (2.0 * 6.0), atol=1e-5)
 
 
+def test_master_benchmark_discovers_and_evaluates_m3_sidecars() -> None:
+    """Regression: M5 benchmark skips M3 helper suffixes and separates IDSGAN X_val rows."""
+    import tempfile
+    from unittest import mock
+
+    from evaluation import master_benchmark as mb
+
+    class _AlwaysAttack:
+        def predict_proba(self, X: np.ndarray) -> np.ndarray:
+            probs = np.zeros((len(X), 2), dtype=np.float64)
+            probs[:, 1] = 0.9
+            return probs
+
+    class _FlipFirstRow:
+        def predict_proba(self, X: np.ndarray) -> np.ndarray:
+            probs = np.zeros((len(X), 2), dtype=np.float64)
+            probs[:, 1] = 0.9
+            if len(X) > 0 and float(X[0, 0]) > 5.0:
+                probs[0] = [0.9, 0.1]
+            return probs
+
+    with tempfile.TemporaryDirectory() as tmp:
+        adv_dir = Path(tmp)
+        X_orig = np.zeros((2, 4), dtype=np.float32)
+        X_adv = X_orig.copy()
+        X_adv[0, 0] = 10.0
+        y = np.array([1, 1], dtype=np.int64)
+
+        for stem in ("idsgan", "surrogate_transfer", "zoo_ann"):
+            np.save(adv_dir / f"{stem}.npy", X_adv)
+            np.save(adv_dir / f"{stem}_orig.npy", X_orig)
+            np.save(adv_dir / f"{stem}_y.npy", y)
+            np.save(adv_dir / f"{stem}_y_pred_clean.npy", y)
+            np.save(adv_dir / f"{stem}_y_pred_adv.npy", np.array([0, 1], dtype=np.int64))
+
+        with mock.patch.object(config, "GENERATED_ADV_DIR", adv_dir):
+            discovered = [p.name for p in mb._discover_adversarial_sets()]
+            assert discovered == ["idsgan.npy", "surrogate_transfer.npy", "zoo_ann.npy"]
+            rows = mb._evaluate_adversarial_sets(
+                {"ann_baseline": _FlipFirstRow(), "rf_baseline": _AlwaysAttack()},
+                X_orig,
+                y,
+                np.array(["DDoS", "DDoS"]),
+            )
+
+        by_key = {(r["attack_file"], r["model"]): r for r in rows}
+        assert by_key[("idsgan.npy", "ann_baseline")]["subset"] == "val_malicious"
+        assert by_key[("idsgan.npy", "ann_baseline")]["scenario"] == "blackbox_val"
+        assert abs(by_key[("idsgan.npy", "ann_baseline")]["asr_tp_only"] - 0.5) < 1e-9
+        assert abs(by_key[("idsgan.npy", "rf_baseline")]["asr_tp_only"] - 0.0) < 1e-9
+        assert by_key[("surrogate_transfer.npy", "ann_baseline")]["scenario"] == "blackbox_transfer"
+        assert ("zoo_ann.npy", "ann_baseline") in by_key
+        assert ("zoo_ann.npy", "rf_baseline") not in by_key
+
+
+def test_day5_restricted_loader_masks_dropped_features() -> None:
+    """Regression: M2 Day-5 loader unwraps dict checkpoints and zeroes dropped feature grads."""
+    import tempfile
+
+    try:
+        import torch
+    except Exception:
+        _skip("torch not installed; skipping Day-5 restricted loader test.")
+    try:
+        from attacks.whitebox_attacks import _load_restricted_torch_module
+        from models.wrappers import build_ann_classifier
+    except Exception:
+        _skip("M1/M2 ART deps unavailable; skipping Day-5 restricted loader test.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ckpt = Path(tmp) / "ann_restricted.pt"
+        base = build_ann_classifier(input_dim=6, num_classes=2)
+        torch.save(
+            {
+                "state_dict": base.state_dict(),
+                "dropped_indices": [1, 4],
+                "n_features": 6,
+                "model_type": "ann",
+            },
+            ckpt,
+        )
+        masked = _load_restricted_torch_module(ckpt, n_features=6)
+        x = torch.randn(4, 6, requires_grad=True)
+        out = masked(x)
+        loss = out.sum()
+        loss.backward()
+        assert torch.allclose(x.grad[:, [1, 4]], torch.zeros_like(x.grad[:, [1, 4]]))
+        x2 = x.detach().clone()
+        x2[:, [1, 4]] += 999.0
+        assert torch.allclose(masked(x.detach()), masked(x2))
+
+
 def _run_standalone() -> int:
     tests = [
         test_directory_structure_exists,
@@ -430,6 +522,8 @@ def _run_standalone() -> int:
         test_restricted_torch_model_trains_with_mask,
         test_projected_attack_proxy_applies_projector,
         test_adversarial_training_uses_balanced_class_weights,
+        test_master_benchmark_discovers_and_evaluates_m3_sidecars,
+        test_day5_restricted_loader_masks_dropped_features,
     ]
     passed = 0
     skipped = 0

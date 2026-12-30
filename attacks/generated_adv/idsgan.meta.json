@@ -1,0 +1,83 @@
+{
+  "attack_name": "idsgan",
+  "target_model": "surrogate+transfer",
+  "n_samples": 61619,
+  "n_features": 68,
+  "asr": {
+    "rf": {
+      "n_tp": 61319,
+      "asr": 0.43914610479622956
+    },
+    "ann": {
+      "n_tp": 60497,
+      "asr": 0.5401424864042845
+    },
+    "cnn": {
+      "n_tp": 58537,
+      "asr": 0.06086748552197755
+    },
+    "ensemble": {
+      "n_tp": 61084,
+      "asr": 0.40387008054482354
+    }
+  },
+  "realism_pass_rate": 1.0,
+  "random_seed": 42,
+  "attack_config": {
+    "epochs": 20,
+    "batch_size": 256,
+    "noise_dim": 16,
+    "perturb_scale": 0.1
+  },
+  "feature_constraint_validation": {
+    "bounds": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "integer_consistency": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "derived_rate_consistency": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "max_rel_errors": {
+        "Flow Bytes/s": 0.04903527339935565,
+        "Flow Packets/s": 0.001502281540902678,
+        "Fwd Packets/s": 0.00142986579521176,
+        "Bwd Packets/s": 0.00028896580213655376,
+        "Fwd Packet Length Mean": 2.9340846481318295e-06,
+        "Bwd Packet Length Mean": 5.596334763898388e-06,
+        "Avg Fwd Segment Size": 2.9340846481318295e-06,
+        "Avg Bwd Segment Size": 5.596334763898388e-06,
+        "Average Packet Size": 1.0334471493789188e-05,
+        "Packet Length Variance": 0.025086081547992967,
+        "Down/Up Ratio": 3.750675858782415e-08,
+        "Subflow Fwd Packets": 1.981220075160521e-07,
+        "Subflow Fwd Bytes": 1.7323695260529348e-05,
+        "Subflow Bwd Packets": 3.274650062223827e-07,
+        "Subflow Bwd Bytes": 0.0005127989134052768
+      }
+    },
+    "non_negativity": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "baseline_orig_violating_rows": 26
+    }
+  },
+  "y_path": "attacks/generated_adv/idsgan_y.npy",
+  "y_pred_clean_path": null,
+  "y_pred_adv_path": null,
+  "orig_path": "attacks/generated_adv/idsgan_orig.npy",
+  "status": "passed",
+  "immutability_pass_rate": 1.0,
+  "mode_collapse_detected": false
+}

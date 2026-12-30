@@ -466,7 +466,10 @@ def test_master_benchmark_discovers_and_evaluates_m3_sidecars() -> None:
         assert by_key[("idsgan.npy", "ann_baseline")]["subset"] == "val_malicious"
         assert by_key[("idsgan.npy", "ann_baseline")]["scenario"] == "blackbox_val"
         assert abs(by_key[("idsgan.npy", "ann_baseline")]["asr_tp_only"] - 0.5) < 1e-9
+        assert abs(by_key[("idsgan.npy", "ann_baseline")]["clean_attack_recall"] - 1.0) < 1e-9
+        assert by_key[("idsgan.npy", "ann_baseline")]["n_clean_tp"] == 2
         assert abs(by_key[("idsgan.npy", "rf_baseline")]["asr_tp_only"] - 0.0) < 1e-9
+        assert abs(by_key[("idsgan.npy", "rf_baseline")]["clean_attack_recall"] - 1.0) < 1e-9
         assert by_key[("surrogate_transfer.npy", "ann_baseline")]["scenario"] == "blackbox_transfer"
         assert ("zoo_ann.npy", "ann_baseline") in by_key
         assert ("zoo_ann.npy", "rf_baseline") not in by_key

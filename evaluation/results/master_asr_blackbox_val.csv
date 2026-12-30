@@ -1,0 +1,12 @@
+model,source_model,evaluation_mode,attack_file,attack_name,scenario,subset,family,n_tp_family,clean_attack_recall,n_clean_tp,asr_tp_only
+ensemble_baseline,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,61084,0.9913176130738895,61084,0.40387008054482354
+ensemble_hardened,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,60743,0.9857836057060322,60743,0.0162323230660323
+ann_restricted,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,60617,0.9837387818692287,60617,0.0
+cnn_restricted,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,59129,0.9595903860822149,59129,0.0
+rf_restricted,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,61440,0.9970950518508902,61440,0.0
+ann_baseline,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,60497,0.9817913305960824,60497,0.5401424864042845
+cnn_baseline,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,58537,0.9499829598013599,58537,0.06086748552197755
+rf_baseline,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,61319,0.9951313718171343,61319,0.43914610479622956
+ann_adv,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,60138,0.9759652055372531,60138,0.042202933253516914
+cnn_adv,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,58613,0.951216345607686,58613,0.09828877552761332
+rf_adv,idsgan,transfer,idsgan.npy,idsgan,blackbox_val,val_malicious,ALL,61275,0.994417306350314,61275,3.2639738882088947e-05

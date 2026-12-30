@@ -202,16 +202,46 @@ def _per_family_metrics(
     return rows
 
 
+def _load_restricted_torch_model(path: Path, n_features: int) -> Any:
+    """Load a restricted torch checkpoint saved as a dict with mask metadata."""
+    import torch
+
+    from defenses.defenses import RestrictedFeatureClassifier
+    from models.wrappers import build_ann_classifier, build_cnn_classifier
+
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    if not isinstance(payload, dict) or "state_dict" not in payload:
+        # Plain state_dict fallback (no mask metadata) - cannot guess mask.
+        raise ValueError(
+            f"Restricted torch checkpoint {path.name} is missing mask metadata. "
+            "Expected dict with keys: state_dict, dropped_indices, model_type. "
+            "Owner/blocker: Member 5 checkpoint format."
+        )
+
+    model_type = str(payload.get("model_type", "")).lower()
+    if model_type not in {"ann", "cnn"}:
+        raise ValueError(
+            f"Restricted torch checkpoint {path.name} has invalid model_type={model_type!r}. "
+            "Expected 'ann' or 'cnn'."
+        )
+    dropped_indices = payload.get("dropped_indices", [])
+    builder = build_ann_classifier if model_type == "ann" else build_cnn_classifier
+    base = builder(input_dim=int(payload.get("n_features", n_features)), num_classes=2)
+    base.load_state_dict(payload["state_dict"])
+    base.eval()
+    return RestrictedFeatureClassifier(model=base, dropped_indices=dropped_indices, n_features=n_features)
+
+
 def _load_model_bundle() -> dict[str, Any]:
     """Load available baseline/defended models. Missing optional models are reported, not invented."""
     models: dict[str, Any] = {}
 
     # Baselines (M1)
     try:
-        from models.wrappers import load_baseline_models
+        from models.wrappers import SoftVotingEnsemble, load_baseline_models
     except Exception as exc:
         raise RuntimeError(
-            "M1 dependency missing: cannot import models.wrappers.load_baseline_models "
+            "M1 dependency missing: cannot import models.wrappers.load_baseline_models/SoftVotingEnsemble "
             "(Member 1 owns models/wrappers.py)."
         ) from exc
 
@@ -230,6 +260,10 @@ def _load_model_bundle() -> dict[str, Any]:
     models["rf_baseline"] = baselines["rf"]
     models["ann_baseline"] = baselines["ann"]
     models["cnn_baseline"] = baselines["cnn"]
+    models["ensemble_baseline"] = SoftVotingEnsemble(
+        estimators=[("rf", baselines["rf"]), ("ann", baselines["ann"]), ("cnn", baselines["cnn"])],
+        weights=[1.0, 1.0, 1.0],
+    )
 
     # Optional defended checkpoints (M5/M1 later). Load only if present.
     defended_specs = {
@@ -258,7 +292,10 @@ def _load_model_bundle() -> dict[str, Any]:
                 builder = build_ann_classifier if "ann" in name else build_cnn_classifier
                 with config.FEATURE_SCHEMA_PATH.open("r", encoding="utf-8") as handle:
                     n_features = len(json.load(handle)["ordered_features"])
-                models[name] = load_torch_model(path, builder, input_dim=n_features)
+                if "restricted" in name:
+                    models[name] = _load_restricted_torch_model(path, n_features=n_features)
+                else:
+                    models[name] = load_torch_model(path, builder, input_dim=n_features)
             except Exception as exc:
                 raise RuntimeError(f"Failed to load defended torch model {path}: {exc}") from exc
 
@@ -289,6 +326,16 @@ def _discover_adversarial_sets() -> list[Path]:
             continue
         files.append(path)
     return files
+
+
+def _is_mal1k_attack(stem: str) -> bool:
+    """Return True when an adversarial set belongs to the fixed 1k malicious subset.
+
+    Verified against constraints/audit_attacks.py: deepfool/zoo/mal1k sets use the
+    X_test_mal_1k base and matching *_mal1k_tp_idx.npy files.
+    """
+    lower = stem.lower()
+    return ("mal1k" in lower) or ("deepfool" in lower) or ("zoo" in lower)
 
 
 def _evaluate_adversarial_sets(
@@ -333,42 +380,51 @@ def _evaluate_adversarial_sets(
         if X_adv.ndim != 2:
             raise ValueError(f"Adversarial file {adv_path.name} must be 2D, got {X_adv.shape}.")
 
-        # Heuristic alignment:
-        # - If file name contains 'mal1k' we align to X_test_mal_1k TP subset.
-        # - Else align to full test TP subset.
-        # This matches M2 generate_whitebox_suite which attacks TP subsets.
-        if "mal1k" in stem.lower():
-            mal_idx_path = config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy"
-            y_mal_path = config.FROZEN_SPLITS_DIR / "y_test_mal_1k.npy"
-            X_base = _load_npy(mal_idx_path, "Member 1", "frozen malicious 1k subset")
-            y_base = _load_npy(y_mal_path, "Member 1", "frozen malicious 1k labels").astype(np.int64).reshape(-1)
-            family_base = None
+        # Alignment rule (verified against constraints/audit_attacks.py):
+        # mal1k/deepfool/zoo sets belong to X_test_mal_1k; others belong to X_test.
+        # Use the matching *_tp_idx.npy files saved by M2/M3.
+        if _is_mal1k_attack(stem):
+            X_base = _load_npy(config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy", "Member 1", "frozen malicious 1k subset")
+            y_base = _load_npy(config.FROZEN_SPLITS_DIR / "y_test_mal_1k.npy", "Member 1", "frozen malicious 1k labels").astype(np.int64).reshape(-1)
             fam_path = config.FROZEN_SPLITS_DIR / "family_test_mal_1k.npy"
-            if fam_path.exists():
-                family_base = np.load(fam_path, allow_pickle=True)
+            family_base = np.load(fam_path, allow_pickle=True) if fam_path.exists() else None
             subset_name = "test_mal_1k"
+            tp_idx_path = config.GENERATED_ADV_DIR / f"{model_name}_mal1k_tp_idx.npy"
         else:
             X_base = X_test
             y_base = y_test
             family_base = family_test
             subset_name = "test"
+            tp_idx_path = config.GENERATED_ADV_DIR / f"{model_name}_test_tp_idx.npy"
 
-        clean_pred_base, _ = _predict_labels_and_scores(model, X_base)
-        tp_mask = (y_base == 1) & (clean_pred_base == 1)
-        tp_idx = np.flatnonzero(tp_mask)
-        if len(tp_idx) != len(X_adv):
+        tp_idx = np.load(_require_file(tp_idx_path, "Member 2/3", f"TP index file for {adv_path.name}"), allow_pickle=False)
+        tp_idx = np.asarray(tp_idx).astype(np.int64).reshape(-1)
+        if tp_idx.size == 0:
+            raise ValueError(f"TP index file {tp_idx_path.name} is empty; cannot evaluate {adv_path.name}.")
+        if np.any(tp_idx < 0) or np.any(tp_idx >= len(X_base)):
+            raise ValueError(
+                f"TP index file {tp_idx_path.name} contains out-of-range indices for {subset_name} "
+                f"(n_base={len(X_base)}). Owner/blocker: Member 2/3."
+            )
+
+        X_orig = np.asarray(X_base[tp_idx], dtype=np.float32)
+        y_tp = y_base[tp_idx]
+        fam_tp = family_base[tp_idx] if family_base is not None else np.array(["unknown"] * len(tp_idx))
+
+        if len(X_adv) != len(tp_idx):
             raise ValueError(
                 f"Cannot align adversarial set {adv_path.name} (n={len(X_adv)}) to TP subset "
-                f"for model {model_name} on {subset_name} (n_tp={len(tp_idx)}). "
-                "Owner/blocker: Member 2/3 must provide matching TP index metadata or consistent naming; "
+                f"{tp_idx_path.name} (n_tp={len(tp_idx)}) for model {model_name} on {subset_name}. "
+                "Owner/blocker: Member 2/3 must provide matching TP index metadata/naming; "
                 "Member 5 benchmark refuses to guess alignment."
             )
 
-        y_tp = y_base[tp_idx]
-        fam_tp = family_base[tp_idx] if family_base is not None else np.array(["unknown"] * len(tp_idx))
-        pred_clean_tp = clean_pred_base[tp_idx]
+        pred_clean_tp, _ = _predict_labels_and_scores(model, X_orig)
+        pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
         pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
         asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
+        attack_name = stem[len(model_name) + 1 :]
+        scenario = "adaptive" if "adaptive" in attack_name.lower() else "non_adaptive"
 
         # Per-family ASR on TP subset.
         for fam_name in sorted(np.unique(fam_tp).tolist()):
@@ -378,7 +434,8 @@ def _evaluate_adversarial_sets(
                 {
                     "model": model_name,
                     "attack_file": adv_path.name,
-                    "attack_name": stem[len(model_name) + 1 :],
+                    "attack_name": attack_name,
+                    "scenario": scenario,
                     "subset": subset_name,
                     "family": str(fam_name),
                     "n_tp_family": int(np.sum(m)),
@@ -390,7 +447,8 @@ def _evaluate_adversarial_sets(
             {
                 "model": model_name,
                 "attack_file": adv_path.name,
-                "attack_name": stem[len(model_name) + 1 :],
+                "attack_name": attack_name,
+                "scenario": scenario,
                 "subset": subset_name,
                 "family": "ALL",
                 "n_tp_family": int(len(tp_idx)),
@@ -457,15 +515,15 @@ def _plot_asr(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
     overall = [r for r in asr_rows if r.get("family") == "ALL"]
     if not overall:
         return
-    labels = [f"{r['model']}::{r['attack_name']}" for r in overall]
+    labels = [f"{r['model']}::{r['attack_name']}[{r.get('scenario','?')}]" for r in overall]
     values = [float(r["asr_tp_only"]) for r in overall]
-    fig, ax = plt.subplots(figsize=(max(8, len(labels) * 0.6), 4.5))
+    fig, ax = plt.subplots(figsize=(max(10, len(labels) * 0.45), 5.0))
     ax.bar(np.arange(len(labels)), values)
     ax.set_xticks(np.arange(len(labels)))
-    ax.set_xticklabels(labels, rotation=45, ha="right")
+    ax.set_xticklabels(labels, rotation=60, ha="right", fontsize=7)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("ASR (TP-only)")
-    ax.set_title("Adversarial ASR by Model/Attack (TP-only)")
+    ax.set_title("Adversarial ASR by Model/Attack (TP-only; non-adaptive/adaptive labeled)")
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160)
@@ -522,8 +580,15 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
     _write_csv(
         asr_csv,
         asr_rows,
-        ["model", "attack_file", "attack_name", "subset", "family", "n_tp_family", "asr_tp_only"],
+        ["model", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"],
     )
+    # Keep non-adaptive and adaptive results separate for reporting.
+    non_adaptive_rows = [r for r in asr_rows if r.get("scenario") == "non_adaptive"]
+    adaptive_rows = [r for r in asr_rows if r.get("scenario") == "adaptive"]
+    _write_csv(config.RESULTS_DIR / "master_asr_non_adaptive.csv", non_adaptive_rows,
+               ["model", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"])
+    _write_csv(config.RESULTS_DIR / "master_asr_adaptive.csv", adaptive_rows,
+               ["model", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"])
 
     _plot_clean_metrics(clean_rows, config.RESULTS_DIR / "master_clean_metrics.png")
     _plot_asr(asr_rows, config.RESULTS_DIR / "master_asr_tp_only.png")
@@ -543,6 +608,8 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
             "clean_csv": str(clean_csv),
             "family_csv": str(family_csv),
             "asr_csv": str(asr_csv),
+            "asr_non_adaptive_csv": str(config.RESULTS_DIR / "master_asr_non_adaptive.csv"),
+            "asr_adaptive_csv": str(config.RESULTS_DIR / "master_asr_adaptive.csv"),
             "clean_plot": str(config.RESULTS_DIR / "master_clean_metrics.png"),
             "asr_plot": str(config.RESULTS_DIR / "master_asr_tp_only.png"),
         },

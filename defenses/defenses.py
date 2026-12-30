@@ -108,15 +108,49 @@ class RestrictedFeatureClassifier:
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         X_masked = self._mask(X)
+        # Torch nn.Module support (restricted ANN/CNN).
+        try:
+            import torch
+
+            if isinstance(self.model, torch.nn.Module):
+                self.model.eval()
+                with torch.no_grad():
+                    logits = self.model(torch.from_numpy(X_masked.astype(np.float32)))
+                if logits.ndim == 1:
+                    p1 = torch.sigmoid(logits)
+                    probs = torch.stack([1.0 - p1, p1], dim=1)
+                else:
+                    probs = torch.softmax(logits[:, :2], dim=1)
+                return probs.cpu().numpy().astype(np.float64)
+        except Exception:
+            pass
+
         if not hasattr(self.model, "predict_proba"):
             raise TypeError(f"Wrapped model of type {type(self.model).__name__} has no predict_proba().")
         return np.asarray(self.model.predict_proba(X_masked))
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         X_masked = self._mask(X)
+        # Torch nn.Module support.
+        try:
+            import torch
+
+            if isinstance(self.model, torch.nn.Module):
+                self.model.eval()
+                with torch.no_grad():
+                    logits = self.model(torch.from_numpy(X_masked.astype(np.float32)))
+                if logits.ndim == 1:
+                    p1 = torch.sigmoid(logits)
+                    probs = torch.stack([1.0 - p1, p1], dim=1)
+                else:
+                    probs = torch.softmax(logits[:, :2], dim=1)
+                return np.argmax(probs.cpu().numpy(), axis=1)
+        except Exception:
+            pass
+
         if hasattr(self.model, "predict"):
             return np.asarray(self.model.predict(X_masked))
-        probs = self.predict_proba(X_masked)
+        probs = self.predict_proba(X)
         return np.argmax(probs, axis=1)
 
 
@@ -357,12 +391,21 @@ def train_restricted_feature_model(
     X_masked = wrapper._mask(X)
     ds = TensorDataset(torch.from_numpy(X_masked), torch.from_numpy(y.astype(np.int64)))
     loader = DataLoader(ds, batch_size=min(256, len(ds)), shuffle=True)
-    device = torch.device("cpu")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = base_model.to(device)
     model.train()
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-    loss_fn = nn.CrossEntropyLoss()
-    epochs = 3
+
+    # Balanced class-weighted loss like M1 (models/train_baselines.py) to handle class imbalance.
+    class_counts = np.bincount(y.astype(np.int64), minlength=2).astype(np.float64)
+    class_weights = torch.tensor(
+        class_counts.sum() / (2.0 * np.maximum(class_counts, 1.0)),
+        dtype=torch.float32,
+        device=device,
+    )
+    loss_fn = nn.CrossEntropyLoss(weight=class_weights)
+
+    epochs = int(3)
     for _ in range(epochs):
         for xb, yb in loader:
             xb = xb.to(device)

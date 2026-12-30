@@ -1,0 +1,34 @@
+{
+  "eval_only": true,
+  "models_evaluated": [
+    "ann_adv",
+    "ann_baseline",
+    "ann_restricted",
+    "cnn_adv",
+    "cnn_baseline",
+    "cnn_restricted",
+    "ensemble_baseline",
+    "ensemble_hardened",
+    "rf_adv",
+    "rf_baseline",
+    "rf_restricted"
+  ],
+  "clean_rows": 11,
+  "family_rows": 154,
+  "asr_rows": 4224,
+  "notes": [
+    "ASR is TP-only (computed over malicious samples correctly detected before attack).",
+    "No training is performed by this benchmark; it only evaluates frozen artifacts.",
+    "If adversarial/defended artifacts are missing, results include available clean baselines only."
+  ],
+  "artifacts": {
+    "clean_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_clean_metrics.csv",
+    "family_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_family_metrics.csv",
+    "asr_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_tp_only.csv",
+    "asr_non_adaptive_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_non_adaptive.csv",
+    "asr_transfer_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_transfer.csv",
+    "asr_adaptive_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_adaptive.csv",
+    "clean_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_clean_metrics.png",
+    "asr_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_tp_only.png"
+  }
+}

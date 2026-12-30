@@ -357,6 +357,44 @@ def test_restricted_torch_model_trains_with_mask() -> None:
     assert np.allclose(masked[:, [1, 3]], 0.0)
 
 
+def test_projected_attack_proxy_applies_projector() -> None:
+    """Member 5: adversarial training must route PGD outputs through M4 projector."""
+    try:
+        from art.attacks.attack import EvasionAttack
+    except Exception:
+        _skip("ART not installed; skipping projected-attack proxy test.")
+
+    from defenses.defenses import _make_projected_attack
+
+    class _DummyAttack(EvasionAttack):
+        _estimator_requirements = ()
+
+        def __init__(self):
+            super().__init__(estimator=None)
+
+        def generate(self, x, y=None, **kwargs):
+            return np.asarray(x, dtype=np.float32) + 10.0
+
+    calls = {}
+
+    def projector(x_adv, x_orig):
+        calls["called"] = True
+        calls["x_adv_shape"] = np.asarray(x_adv).shape
+        calls["x_orig_shape"] = np.asarray(x_orig).shape
+        # deterministic projection marker: clip back to orig + 1
+        return np.asarray(x_orig, dtype=np.float32) + 1.0
+
+    attack = _make_projected_attack(_DummyAttack(), projector)
+    x = np.zeros((5, 4), dtype=np.float32)
+    y = np.array([1, 1, 0, 1, 0], dtype=np.int64)
+    out = attack.generate(x=x, y=y)
+    assert calls.get("called") is True
+    assert calls["x_adv_shape"] == (5, 4)
+    assert calls["x_orig_shape"] == (5, 4)
+    assert np.allclose(out, x + 1.0)
+    assert not np.allclose(out, x + 10.0)
+
+
 def _run_standalone() -> int:
     tests = [
         test_directory_structure_exists,
@@ -368,6 +406,7 @@ def _run_standalone() -> int:
         test_defenses_mask_and_restricted_wrapper,
         test_master_benchmark_metric_helpers,
         test_restricted_torch_model_trains_with_mask,
+        test_projected_attack_proxy_applies_projector,
     ]
     passed = 0
     skipped = 0

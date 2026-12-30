@@ -49,27 +49,28 @@ To separate **math-only vulnerability** from **real-world network vulnerability*
 
 ---
 
-## 2.3 Day 5 Results: Adaptive Constrained PGD-20 Against Defended Models
 
-All adaptive attacks regenerate gradients directly against the frozen defended checkpoints in `defenses/hardened_models/` (`ann_restricted`/`cnn_restricted` use their masked forward pass; `ensemble_hardened` uses `DifferentiableSubEnsemble(ann_adv, cnn_adv)`):
+## 2.3 Day 5 Results: Adaptive Constrained PGD-20 Against Final Defended Models
+
+All adaptive attacks regenerate gradients directly against the finalized defended checkpoints in `defenses/hardened_models/` (`ann_restricted`/`cnn_restricted` use their masked forward pass; `ensemble_hardened` uses `DifferentiableSubEnsemble(ann_adv, cnn_adv)`):
 
 | Defended Target | Clean TP (`n`) | $\epsilon$ | Adaptive PGD (Post-Hoc) | Adaptive PGD (In-Loop $L_\infty$) |
 | :--- | :---: | :---: | :---: | :---: |
-| **`ann_adv`** | `54,956` | `0.05` | `4.24%` | `3.12%` |
-| **`ann_adv`** | `54,956` | `0.10` | `3.69%` | `5.61%` |
-| **`ann_adv`** | `54,956` | `0.20` | `8.50%` | **`24.24%`** |
-| **`cnn_adv`** | `34,476` | `0.05` | `1.17%` | `0.38%` |
-| **`cnn_adv`** | `34,476` | `0.10` | `2.53%` | `2.29%` |
-| **`cnn_adv`** | `34,476` | `0.20` | `4.35%` | `3.57%` |
-| **`ann_restricted`** | `59,108` | `0.05` | **`0.00%`** | **`0.00%`** |
-| **`ann_restricted`** | `59,108` | `0.10` | **`0.00%`** | **`0.00%`** |
-| **`ann_restricted`** | `59,108` | `0.20` | **`0.00%`** | **`0.00%`** |
-| **`cnn_restricted`** | `58,120` | `0.05` | **`0.00%`** | **`0.00%`** |
-| **`cnn_restricted`** | `58,120` | `0.10` | **`0.00%`** | **`0.00%`** |
-| **`cnn_restricted`** | `58,120` | `0.20` | **`0.00%`** | **`0.00%`** |
-| **`ensemble_hardened`** (ANN+CNN surrogate) | `52,670` | `0.05` | `5.30%` | `4.10%` |
-| **`ensemble_hardened`** (ANN+CNN surrogate) | `52,670` | `0.10` | `5.01%` | `4.39%` |
-| **`ensemble_hardened`** (ANN+CNN surrogate) | `52,670` | `0.20` | `13.52%` | **`21.95%`** |
+| **`ann_adv`** | `58,690` | `0.05` | `2.85%` | `3.47%` |
+| **`ann_adv`** | `58,690` | `0.10` | `2.85%` | `5.35%` |
+| **`ann_adv`** | `58,690` | `0.20` | `5.30%` | **`10.65%`** |
+| **`cnn_adv`** | `57,148` | `0.05` | `3.78%` | `4.71%` |
+| **`cnn_adv`** | `57,148` | `0.10` | `7.44%` | `6.49%` |
+| **`cnn_adv`** | `57,148` | `0.20` | `21.55%` | `21.09%` |
+| **`ann_restricted`** | `59,184` | `0.05` | **`0.00%`** | **`0.00%`** |
+| **`ann_restricted`** | `59,184` | `0.10` | **`0.00%`** | **`0.00%`** |
+| **`ann_restricted`** | `59,184` | `0.20` | **`0.00%`** | **`0.00%`** |
+| **`cnn_restricted`** | `57,951` | `0.05` | **`0.00%`** | **`0.00%`** |
+| **`cnn_restricted`** | `57,951` | `0.10` | **`0.00%`** | **`0.00%`** |
+| **`cnn_restricted`** | `57,951` | `0.20` | **`0.00%`** | **`0.00%`** |
+| **`ensemble_hardened`** (ANN+CNN surrogate) | `58,753` | `0.05` | `5.03%` | `5.49%` |
+| **`ensemble_hardened`** (ANN+CNN surrogate) | `58,753` | `0.10` | `6.94%` | `5.84%` |
+| **`ensemble_hardened`** (ANN+CNN surrogate) | `58,753` | `0.20` | `10.58%` | **`11.11%`** |
 
 ---
 
@@ -77,8 +78,7 @@ All adaptive attacks regenerate gradients directly against the frozen defended c
 
 1. **Unconstrained Attacks Massively Exaggerate Risk:** In raw feature space, `cnn_baseline` folds to PGD-20 `ε=0.20` (**`99.93%`**) and both baselines fold to DeepFool (**`~99.2%`**). Once constrained to valid CICFlowMeter flows (`100.0%` realism pass rate vs `0.0–1.1%` unconstrained per M4's audit), ASR drops by **42–76 percentage points** (`22.8%–38.2%` on strong attacks).
 2. **The Derived-Rate Cascade (`ann_baseline` FGSM `0.05`: `26.0% → 52.2%`):** Post-hoc Step-3 rate recomputation clamps near-zero `Flow Duration` to `1 µs`, spiking `Flow Bytes/s` up to **`2.071 GB/s`** (`+77.84σ`, `1,556×` the nominal `ε = 0.05` budget)—pushing `ann_baseline` across its decision boundary unintentionally.
-3. **In-Loop Projection Is a Stronger Adaptive Test at Larger Budgets:** On `ann_adv` (`ε = 0.20`), in-loop projected PGD achieves **`24.24%`** vs `8.50%` post-hoc (nearly **3× stronger**). On `ensemble_hardened` (`ε = 0.20`), in-loop reaches **`21.95%`** vs `13.52%` post-hoc. Evaluating only post-hoc projection would have underestimated residual white-box risk.
-4. **Defense Trade-Offs Are Sharp and Measurable:**
-   * **Adversarial Training:** Cuts `ann_adv` ASR sharply (`35.19% → 8.50%` post-hoc) and cuts `cnn_adv` ASR to `0.38%–4.35%`, though `cnn_adv` trades away substantial clean detection coverage (`56,873 → 34,476` TP flows).
-   * **Restricted-Feature Masking:** Both `ann_restricted` and `cnn_restricted` achieve **`0.00%` adaptive ASR** while retaining near-baseline TP coverage (`59,108` and `58,120`).
-   
+3. **In-Loop Projection Exposes Stronger Adaptive Risk on `ann_adv`:** At `ε = 0.20`, in-loop projected PGD achieves **`10.65%`** on `ann_adv` vs `5.30%` post-hoc (**2× stronger**), and **`11.11%`** vs `10.58%` on `ensemble_hardened`. Testing only post-hoc projection would have underestimated residual white-box risk.
+4. **Hardened Defenses Deliver Strong Robustness Without Losing Recall:**
+   * **Adversarial Training:** Retrained `ann_adv` keeps **`58,690`** TP flows (vs `59,182` baseline) while cutting `ε=0.20` constrained ASR from `35.19%` to `5.30%` (post-hoc) / `10.65%` (in-loop). Retrained `cnn_adv` keeps **`57,148`** TP flows (above baseline's `56,873`) and cuts `ε=0.20` ASR from `30.31%` to `21.09%–21.55%`.
+   * **Restricted-Feature Masking:** Both `ann_restricted` (`59,184` TP) and `cnn_restricted` (`57,951` TP) achieve **`0.00%` adaptive ASR** across all tested budgets.

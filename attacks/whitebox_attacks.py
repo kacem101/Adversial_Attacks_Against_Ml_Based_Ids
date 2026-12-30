@@ -214,7 +214,268 @@ def generate_whitebox_suite(
     return results
 
 
+def run_day3_baselines(
+    models_to_run: tuple[str, ...] = ("ann", "cnn"),
+    run_unconstrained: bool = True,
+    run_constrained: bool = True,
+) -> dict[str, dict[str, float]]:
+    """Run Day-3 white-box attacks against frozen ann_baseline and cnn_baseline."""
+    import json
+    from models.wrappers import load_baseline_models, wrap_with_art
+
+    meta_path = config.CHECKPOINTS_DIR / "baseline_metadata.json"
+    with meta_path.open("r", encoding="utf-8") as handle:
+        meta = json.load(handle)
+
+    n_features = int(meta["n_features"])
+    clip_vals = tuple(meta["clip_values"])
+
+    X_test = np.load(config.FROZEN_SPLITS_DIR / "X_test.npy").astype(np.float32)
+    y_test = np.load(config.FROZEN_SPLITS_DIR / "y_test.npy")
+    X_mal = np.load(config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy").astype(np.float32)
+    y_mal = np.load(config.FROZEN_SPLITS_DIR / "y_test_mal_1k.npy")
+
+    projector = None
+    if run_constrained:
+        try:
+            cand = make_domain_projector()
+            _ = cand(X_mal[:2], X_mal[:2])
+            projector = cand
+        except NotImplementedError:
+            print(
+                "[DAY 3 NOTICE] domain_constraints.py is not merged yet (PR #3). "
+                "Running unconstrained attacks only for now."
+            )
+
+    raw_models = load_baseline_models()
+    all_results: dict[str, dict[str, float]] = {}
+
+    for key in models_to_run:
+        model = raw_models[key]
+        est_clipped = wrap_with_art(model, input_shape=(n_features,), clip_values=clip_vals)
+        est_deepfool = wrap_with_art(model, input_shape=(n_features,), clip_values=None)
+        model_name = f"{key}_baseline"
+
+        mask = build_mutable_mask_from_schema()
+        out_dir = config.GENERATED_ADV_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        model_results: dict[str, float] = {}
+
+        idx_test = np.flatnonzero(true_positive_mask(est_clipped, X_test, y_test))
+        idx_mal = np.flatnonzero(true_positive_mask(est_deepfool, X_mal, y_mal))
+        np.save(out_dir / f"{model_name}_test_tp_idx.npy", idx_test)
+        np.save(out_dir / f"{model_name}_mal1k_tp_idx.npy", idx_mal)
+
+        X_tp, y_tp = X_test[idx_test], y_test[idx_test]
+        X_m_tp, y_m_tp = X_mal[idx_mal], y_mal[idx_mal]
+
+        modes = []
+        if run_unconstrained:
+            modes.append("unconstrained")
+        if projector is not None:
+            modes.append("constrained")
+
+        for method in ("fgsm", "pgd"):
+            for eps in config.EPSILONS:
+                for mode in modes:
+                    constrained = mode == "constrained"
+                    X_adv = run_whitebox_attack(
+                        est_clipped,
+                        X_tp,
+                        y_tp,
+                        method,
+                        eps,
+                        projector=projector if constrained else None,
+                        mutable_mask=mask if constrained else None,
+                    )
+                    name = f"{model_name}_{method}_eps{eps:.2f}_{mode}"
+                    np.save(out_dir / f"{name}.npy", X_adv)
+                    model_results[name] = attack_success_rate(est_clipped, X_tp, y_tp, X_adv)
+                    print(f"{name}: ASR={model_results[name]:.4f} (n={len(X_tp)})")
+
+        for mode in modes:
+            constrained = mode == "constrained"
+            X_adv = run_whitebox_attack(
+                est_deepfool,
+                X_m_tp,
+                y_m_tp,
+                "deepfool",
+                0.0,
+                projector=projector if constrained else None,
+            )
+            name = f"{model_name}_deepfool_{mode}"
+            np.save(out_dir / f"{name}.npy", X_adv)
+            model_results[name] = attack_success_rate(est_deepfool, X_m_tp, y_m_tp, X_adv)
+            print(f"{name}: ASR={model_results[name]:.4f} (n={len(X_m_tp)})")
+
+        all_results[model_name] = model_results
+
+    return all_results
+
+
+def run_inloop_projected_pgd(
+    estimator: Any,
+    X: np.ndarray,
+    y: np.ndarray,
+    epsilon: float,
+    projector: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+    mutable_mask: np.ndarray | None = None,
+    max_iter: int = 20,
+    clip_to_eps: bool = True,
+) -> np.ndarray:
+    """Run PGD with per-step domain projection (and optional L-inf clamping).
+
+    Mitigates the Day-3 derived-rate cascade where post-hoc projection of short
+    flows can overshoot the nominal scaled epsilon budget.
+    """
+    if epsilon < 0:
+        raise ValueError(f"epsilon must be >= 0, got {epsilon}.")
+    X_orig = np.asarray(X, dtype=np.float32)
+    if epsilon == 0:
+        return X_orig.copy()
+
+    y_in = np.asarray(y)
+    eps_step = min(epsilon, max(epsilon / 10.0, 1e-4))
+    step_attack = ProjectedGradientDescent(
+        estimator=estimator,
+        eps=eps_step,
+        eps_step=eps_step,
+        max_iter=1,
+        num_random_init=0,
+        verbose=False,
+    )
+    mask_arr = None if mutable_mask is None else np.asarray(mutable_mask, dtype=np.float32)
+    X_cur = X_orig.copy()
+
+    for _ in range(max_iter):
+        if mask_arr is not None:
+            X_next = step_attack.generate(x=X_cur, y=y_in, mask=mask_arr)
+        else:
+            X_next = step_attack.generate(x=X_cur, y=y_in)
+        X_next = np.clip(X_next, X_orig - epsilon, X_orig + epsilon).astype(np.float32)
+        if projector is not None:
+            X_next = projector(X_next, X_orig)
+            if clip_to_eps:
+                X_next = np.clip(X_next, X_orig - epsilon, X_orig + epsilon).astype(np.float32)
+        X_cur = np.asarray(X_next, dtype=np.float32)
+
+    if projector is not None:
+        X_cur = projector(X_cur, X_orig)
+    return np.asarray(X_cur, dtype=np.float32)
+
+
+def run_day5_adaptive(
+    epsilons: list[float] = config.EPSILONS,
+    include_inloop: bool = True,
+) -> dict[str, dict[str, float]]:
+    """Run Day-5 adaptive constrained PGD against frozen defended checkpoints."""
+    import json
+    from models.wrappers import (
+        DifferentiableSubEnsemble,
+        build_ann_classifier,
+        build_cnn_classifier,
+        load_torch_model,
+        wrap_with_art,
+    )
+
+    meta_path = config.CHECKPOINTS_DIR / "baseline_metadata.json"
+    with meta_path.open("r", encoding="utf-8") as handle:
+        meta = json.load(handle)
+
+    n_features = int(meta["n_features"])
+    clip_vals = tuple(meta["clip_values"])
+
+    X_test = np.load(config.FROZEN_SPLITS_DIR / "X_test.npy").astype(np.float32)
+    y_test = np.load(config.FROZEN_SPLITS_DIR / "y_test.npy")
+
+    projector = make_domain_projector()
+    mask = build_mutable_mask_from_schema()
+    hardened_dir = config.HARDENED_MODELS_DIR
+    out_dir = config.GENERATED_ADV_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    targets: dict[str, Any] = {}
+    ckpt_specs = [
+        ("ann_adv", hardened_dir / "ann_adv.pt", build_ann_classifier),
+        ("cnn_adv", hardened_dir / "cnn_adv.pt", build_cnn_classifier),
+        ("ann_restricted", hardened_dir / "ann_restricted.pt", build_ann_classifier),
+        ("cnn_restricted", hardened_dir / "cnn_restricted.pt", build_cnn_classifier),
+    ]
+    loaded_torch: dict[str, Any] = {}
+    for name, path, builder in ckpt_specs:
+        if path.exists():
+            m = load_torch_model(path, builder, input_dim=n_features)
+            loaded_torch[name] = m
+            targets[name] = wrap_with_art(m, input_shape=(n_features,), clip_values=clip_vals)
+        else:
+            print(f"[DAY 5 SKIP] Missing defended checkpoint: {path}")
+
+    if "ann_adv" in loaded_torch and "cnn_adv" in loaded_torch:
+        surrogate = DifferentiableSubEnsemble(loaded_torch["ann_adv"], loaded_torch["cnn_adv"])
+        surrogate.eval()
+        targets["ensemble_hardened"] = wrap_with_art(
+            surrogate, input_shape=(n_features,), clip_values=clip_vals
+        )
+
+    if not targets:
+        print("[DAY 5 NOTICE] No defended checkpoints found in defenses/hardened_models/ yet.")
+        return {}
+
+    all_results: dict[str, dict[str, float]] = {}
+    for model_name, est in targets.items():
+        idx_test = np.flatnonzero(true_positive_mask(est, X_test, y_test))
+        if len(idx_test) == 0:
+            raise ValueError(f"No true positives for {model_name} on X_test.")
+        np.save(out_dir / f"{model_name}_test_tp_idx.npy", idx_test)
+        X_tp, y_tp = X_test[idx_test], y_test[idx_test]
+
+        model_results: dict[str, float] = {}
+        for eps in epsilons:
+            X_adv = run_whitebox_attack(
+                est,
+                X_tp,
+                y_tp,
+                "pgd",
+                eps,
+                projector=projector,
+                adaptive=True,
+                mutable_mask=mask,
+            )
+            name = f"{model_name}_pgd_eps{eps:.2f}_adaptive"
+            np.save(out_dir / f"{name}.npy", X_adv)
+            model_results[name] = attack_success_rate(est, X_tp, y_tp, X_adv)
+            print(f"{name}: ASR={model_results[name]:.4f} (n={len(X_tp)})")
+
+            if include_inloop:
+                X_inloop = run_inloop_projected_pgd(
+                    est,
+                    X_tp,
+                    y_tp,
+                    eps,
+                    projector=projector,
+                    mutable_mask=mask,
+                )
+                inloop_name = f"{model_name}_pgd_eps{eps:.2f}_adaptive_inloop"
+                np.save(out_dir / f"{inloop_name}.npy", X_inloop)
+                model_results[inloop_name] = attack_success_rate(est, X_tp, y_tp, X_inloop)
+                print(f"{inloop_name}: ASR={model_results[inloop_name]:.4f} (n={len(X_tp)})")
+
+        all_results[model_name] = model_results
+
+    return all_results
+
+
 if __name__ == "__main__":
+    import sys
+
+    if "--run-day3" in sys.argv:
+        run_day3_baselines()
+        raise SystemExit(0)
+
+    if "--run-day5" in sys.argv:
+        run_day5_adaptive()
+        raise SystemExit(0)
+
     import tempfile
     import torch
     import torch.nn as nn
@@ -259,6 +520,12 @@ if __name__ == "__main__":
     )
     assert np.allclose(adv_proj[:, :3], X_dummy[:, :3]), "Projector argument order broken!"
     print("[SMOKE TEST OK] projector: (X_adv, X_orig) order verified")
+
+    adv_inloop = run_inloop_projected_pgd(
+        art_est, X_dummy, y_dummy, 0.10, projector=dummy_projector, mutable_mask=mask, max_iter=5
+    )
+    assert np.allclose(adv_inloop[:, :5], X_dummy[:, :5]), "In-loop mask broken!"
+    print("[SMOKE TEST OK] run_inloop_projected_pgd verified")
 
     real_mask = build_mutable_mask_from_schema()
     n_features = len(real_mask)

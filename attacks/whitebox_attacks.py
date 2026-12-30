@@ -419,6 +419,7 @@ def run_day5_adaptive(
 ) -> dict[str, dict[str, float]]:
     """Run Day-5 adaptive constrained PGD against frozen defended checkpoints."""
     import json
+    import torch
     from models.wrappers import (
         DifferentiableSubEnsemble,
         build_ann_classifier,
@@ -443,6 +444,32 @@ def run_day5_adaptive(
     out_dir = config.GENERATED_ADV_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    class _MaskedTorchModule(torch.nn.Module):
+        def __init__(self, base: torch.nn.Module, dropped_indices: list[int], n_feat: int) -> None:
+            super().__init__()
+            self.base = base
+            mask_vec = torch.ones(n_feat, dtype=torch.float32)
+            if dropped_indices:
+                mask_vec[dropped_indices] = 0.0
+            self.register_buffer("feature_mask", mask_vec)
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return self.base(x * self.feature_mask)
+
+    def _load_defended_torch(path: Path, builder: Any) -> Any:
+        payload = torch.load(path, map_location="cpu", weights_only=False)
+        if isinstance(payload, dict) and "state_dict" in payload:
+            base = builder(input_dim=int(payload.get("n_features", n_features)), num_classes=2)
+            base.load_state_dict(payload["state_dict"])
+            base.eval()
+            dropped = [int(i) for i in payload.get("dropped_indices", [])]
+            if dropped:
+                wrapped = _MaskedTorchModule(base, dropped, n_features)
+                wrapped.eval()
+                return wrapped
+            return base
+        return load_torch_model(path, builder, input_dim=n_features)
+
     targets: dict[str, Any] = {}
     ckpt_specs = [
         ("ann_adv", hardened_dir / "ann_adv.pt", build_ann_classifier),
@@ -453,10 +480,7 @@ def run_day5_adaptive(
     loaded_torch: dict[str, Any] = {}
     for name, path, builder in ckpt_specs:
         if path.exists():
-            if "restricted" in name:
-                m = _load_restricted_torch_module(path, n_features=n_features)
-            else:
-                m = load_torch_model(path, builder, input_dim=n_features)
+            m = _load_defended_torch(path, builder)
             loaded_torch[name] = m
             targets[name] = wrap_with_art(m, input_shape=(n_features,), clip_values=clip_vals)
         else:

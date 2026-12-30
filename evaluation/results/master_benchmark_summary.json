@@ -18,6 +18,8 @@
   "asr_rows": 4224,
   "notes": [
     "ASR is TP-only (computed over malicious samples correctly detected before attack).",
+    "Every ASR row reports clean_attack_recall (target clean detection recall on the aligned subset) next to asr_tp_only.",
+    "Non-adaptive, non-adaptive transfer, and adaptive results are written to separate CSVs.",
     "No training is performed by this benchmark; it only evaluates frozen artifacts.",
     "If adversarial/defended artifacts are missing, results include available clean baselines only."
   ],
@@ -29,6 +31,8 @@
     "asr_transfer_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_transfer.csv",
     "asr_adaptive_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_adaptive.csv",
     "clean_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_clean_metrics.png",
-    "asr_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_tp_only.png"
+    "asr_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_tp_only.png",
+    "epsilon_asr_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_epsilon_asr_curves.png",
+    "scenario_bars_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_scenario_asr_bars.png"
   }
 }

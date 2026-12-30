@@ -272,18 +272,97 @@ def _build_pgd_attack(estimator: Any, X_train: np.ndarray, attack_cfg: dict[str,
     )
 
 
+def _apply_balanced_class_weights(estimator: Any, y: np.ndarray) -> None:
+    """Use M1's balanced class-weighted loss inside an ART PyTorchClassifier.
+
+    M1 baselines were trained with class weights `counts.sum() / (2 * counts)`;
+    ART's default wrap_with_art uses unweighted CrossEntropyLoss, which on a ~17%
+    attack-prevalence split biases adversarial training toward predicting benign
+    and collapses attack recall. Fixing the loss inside M5's training restores the
+    baseline decision threshold without editing M1's wrappers.py.
+    """
+    import torch
+    import torch.nn as nn
+
+    counts = np.bincount(np.asarray(y).astype(np.int64), minlength=2).astype(np.float64)
+    weights = torch.tensor(
+        counts.sum() / (2.0 * np.maximum(counts, 1.0)),
+        dtype=torch.float32,
+    )
+    if hasattr(estimator, "device"):
+        weights = weights.to(estimator.device)
+    elif hasattr(estimator, "model"):
+        try:
+            weights = weights.to(next(estimator.model.parameters()).device)
+        except StopIteration:
+            pass
+    weighted_loss = nn.CrossEntropyLoss(weight=weights)
+    # ART's PyTorchClassifier exposes `loss` as a read-only property backed by `_loss`.
+    if hasattr(estimator, "_loss"):
+        estimator._loss = weighted_loss
+    else:
+        estimator.loss = weighted_loss
+
+
+def _val_macro_f1(model: Any, X_val: np.ndarray, y_val: np.ndarray) -> tuple[float, float, float]:
+    """Compute (val_macro_f1, val_attack_recall, val_fpr) for validation-only selection."""
+    from sklearn.metrics import f1_score
+
+    try:
+        import torch
+
+        is_torch = isinstance(model, torch.nn.Module)
+    except Exception:
+        is_torch = False
+
+    if is_torch:
+        import torch
+
+        model.eval()
+        chunks: list[np.ndarray] = []
+        with torch.no_grad():
+            for start in range(0, len(X_val), 8192):
+                xb = torch.from_numpy(np.asarray(X_val[start : start + 8192], dtype=np.float32))
+                try:
+                    xb = xb.to(next(model.parameters()).device)
+                except StopIteration:
+                    pass
+                chunks.append(model(xb).detach().cpu().numpy())
+        logits = np.concatenate(chunks, axis=0)
+    elif hasattr(model, "predict_proba"):
+        logits = np.asarray(model.predict_proba(X_val))
+    else:
+        logits = np.asarray(model.predict(X_val))
+    pred = np.argmax(logits[:, :2], axis=1) if logits.ndim == 2 else logits.astype(np.int64)
+    yt = np.asarray(y_val).astype(np.int64)
+    tp = int(np.sum((yt == 1) & (pred == 1)))
+    fn = int(np.sum((yt == 1) & (pred == 0)))
+    fp = int(np.sum((yt == 0) & (pred == 1)))
+    tn = int(np.sum((yt == 0) & (pred == 0)))
+    recall = float(tp / max(tp + fn, 1))
+    fpr = float(fp / max(fp + tn, 1))
+    macro_f1 = float(f1_score(yt, pred, average="macro", zero_division=0))
+    return macro_f1, recall, fpr
+
+
 def train_adversarial_nn(
     estimator: Any,
     X_train: np.ndarray,
     y_train: np.ndarray,
     attack_cfg: dict[str, Any],
+    X_val: np.ndarray | None = None,
+    y_val: np.ndarray | None = None,
 ) -> Any:
     """Harden a PyTorch ANN or CNN estimator using ART AdversarialTrainer.
 
     Member 5 implementation.
     - Never uses test data for training (caller must pass train_main only).
+    - Uses M1's balanced class-weighted loss so adversarial inoculation does not
+      collapse attack recall on the imbalanced IDS split.
     - Supports M4-projected PGD via attack_cfg['projector'] (callable: X_adv,X_orig->X_proj).
       If projection is requested but unavailable, fails with a clear M4-owner message.
+    - If X_val/y_val are supplied, selects the best epoch by validation macro-F1
+      (validation data only; never test data for tuning or selection).
     """
     if estimator is None:
         raise ValueError("estimator is required (expected an ART PyTorchClassifier).")
@@ -297,6 +376,8 @@ def train_adversarial_nn(
             "Missing dependency for adversarial training: ART AdversarialTrainer import failed. "
             "Ask before installing adversarial-robustness-toolbox/torch requirements."
         ) from exc
+
+    _apply_balanced_class_weights(estimator, y)
 
     attack = _build_pgd_attack(estimator, X, cfg)
     projector = _resolve_projector(cfg)
@@ -312,8 +393,43 @@ def train_adversarial_nn(
     if nb_epochs <= 0 or batch_size <= 0:
         raise ValueError("attack_cfg['nb_epochs'] and attack_cfg['batch_size'] must be positive.")
 
+    has_val = (X_val is not None) and (y_val is not None)
+    if has_val:
+        Xv, yv = _validate_training_split(X_val, y_val)
     trainer = AdversarialTrainer(classifier=estimator, attacks=attack, ratio=ratio)
-    trainer.fit(X, y, nb_epochs=nb_epochs, batch_size=batch_size)
+
+    history: list[dict[str, float]] = []
+    best_state: dict[str, Any] | None = None
+    best_f1 = -1.0
+    for epoch in range(nb_epochs):
+        trainer.fit(X, y, nb_epochs=1, batch_size=batch_size)
+        if has_val:
+            f1, recall, fpr = _val_macro_f1(estimator.model, Xv, yv)
+            history.append(
+                {"epoch": epoch + 1, "val_macro_f1": f1, "val_attack_recall": recall, "val_fpr": fpr}
+            )
+            print(
+                f"  adv epoch {epoch + 1:02d}/{nb_epochs}: val_macro_f1={f1:.4f} "
+                f"val_recall={recall:.4f} val_fpr={fpr:.5f}",
+                flush=True,
+            )
+            if f1 > best_f1:
+                best_f1 = f1
+                best_state = {
+                    k: v.detach().cpu().clone() for k, v in estimator.model.state_dict().items()
+                }
+    if has_val and best_state is not None:
+        estimator.model.load_state_dict(best_state)
+        estimator.model.eval()
+        estimator_training_info = {
+            "selection": "val_macro_f1",
+            "best_epoch": int(np.argmax([h["val_macro_f1"] for h in history])) + 1,
+            "best_val_macro_f1": float(max(h["val_macro_f1"] for h in history)),
+            "history": history,
+        }
+    else:
+        estimator_training_info = {"selection": "final_epoch", "nb_epochs": nb_epochs}
+    setattr(estimator, "member5_training_info_", estimator_training_info)
     return estimator
 
 
@@ -362,16 +478,28 @@ def train_restricted_feature_model(
     X_train: np.ndarray,
     y_train: np.ndarray,
     dropped_indices: Sequence[int],
+    X_val: np.ndarray | None = None,
+    y_val: np.ndarray | None = None,
+    epochs: int = 12,
+    batch_size: int = 512,
 ) -> Any:
     """Train a classifier masking out high-vulnerability mutable features.
 
     Member 5 implementation. Returns a RestrictedFeatureClassifier wrapping a
     freshly built baseline model (RF/ANN/CNN from Member 1 wrappers).
+    Torch models follow M1's 12-epoch schedule (Adam lr=1e-3, weight_decay=1e-5,
+    balanced class weights, batch_size=512) with best validation macro-F1 selection
+    when X_val/y_val are supplied. Validation/test data are never used for training.
     """
     X, y = _validate_training_split(X_train, y_train)
     model_key = str(model_type).strip().lower()
     n_features = X.shape[1]
     idx = _normalize_dropped_indices(dropped_indices, n_features)
+    has_val = (X_val is not None) and (y_val is not None)
+    if has_val:
+        Xv, yv = _validate_training_split(X_val, y_val)
+        if Xv.shape[1] != n_features:
+            raise ValueError(f"X_val has {Xv.shape[1]} features, expected {n_features}.")
 
     try:
         from models.wrappers import build_ann_classifier, build_cnn_classifier, build_rf_classifier
@@ -409,13 +537,13 @@ def train_restricted_feature_model(
 
     X_masked = wrapper._mask(X)
     ds = TensorDataset(torch.from_numpy(X_masked), torch.from_numpy(y.astype(np.int64)))
-    loader = DataLoader(ds, batch_size=min(256, len(ds)), shuffle=True)
+    loader = DataLoader(ds, batch_size=min(int(batch_size), len(ds)), shuffle=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = base_model.to(device)
     model.train()
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-5)
 
-    # Balanced class-weighted loss like M1 (models/train_baselines.py) to handle class imbalance.
+    # Balanced class-weighted loss matching M1 (models/train_baselines.py).
     class_counts = np.bincount(y.astype(np.int64), minlength=2).astype(np.float64)
     class_weights = torch.tensor(
         class_counts.sum() / (2.0 * np.maximum(class_counts, 1.0)),
@@ -424,8 +552,13 @@ def train_restricted_feature_model(
     )
     loss_fn = nn.CrossEntropyLoss(weight=class_weights)
 
-    epochs = int(3)
-    for _ in range(epochs):
+    Xv_masked = wrapper._mask(Xv) if has_val else None
+    best_val_f1 = -1.0
+    best_state: dict[str, Any] | None = None
+    best_epoch = -1
+    history: list[dict[str, float]] = []
+    for epoch in range(int(epochs)):
+        model.train()
         for xb, yb in loader:
             xb = xb.to(device)
             yb = yb.to(device)
@@ -434,8 +567,32 @@ def train_restricted_feature_model(
             loss = loss_fn(logits, yb)
             loss.backward()
             optimizer.step()
+        if has_val:
+            f1, recall, fpr = _val_macro_f1(model, Xv_masked, yv)
+            history.append(
+                {"epoch": epoch + 1, "val_macro_f1": f1, "val_attack_recall": recall, "val_fpr": fpr}
+            )
+            print(
+                f"  restricted {model_key} epoch {epoch + 1:02d}/{epochs}: val_macro_f1={f1:.4f} "
+                f"val_recall={recall:.4f} val_fpr={fpr:.5f}",
+                flush=True,
+            )
+            if f1 > best_val_f1:
+                best_val_f1 = f1
+                best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                best_epoch = epoch + 1
+    if best_state is not None:
+        model.load_state_dict(best_state)
     model.eval()
     wrapper.model = model
+    wrapper.training_info_ = {
+        "epochs": int(epochs),
+        "batch_size": int(batch_size),
+        "selection": "val_macro_f1" if has_val else "final_epoch",
+        "best_epoch": best_epoch,
+        "best_val_macro_f1": best_val_f1 if has_val else None,
+        "history": history,
+    }
     return wrapper
 
 

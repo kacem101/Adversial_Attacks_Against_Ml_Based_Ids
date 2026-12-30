@@ -395,6 +395,28 @@ def test_projected_attack_proxy_applies_projector() -> None:
     assert not np.allclose(out, x + 10.0)
 
 
+def test_adversarial_training_uses_balanced_class_weights() -> None:
+    """Member 5 fix: ART PyTorchClassifier adversarial training restores M1's balanced loss."""
+    try:
+        import torch  # noqa: F401
+        from models.wrappers import build_ann_classifier, wrap_with_art  # noqa: F401
+    except Exception:
+        _skip("torch/ART/M1 wrappers unavailable; skipping balanced-loss test.")
+
+    from defenses.defenses import _apply_balanced_class_weights
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(32, 8)).astype(np.float32)
+    y = np.array([0] * 26 + [1] * 6, dtype=np.int64)
+    est = wrap_with_art(build_ann_classifier(8, 2), (8,), (-10.0, 10.0))
+    _apply_balanced_class_weights(est, y)
+    weights = est.loss.weight.detach().cpu().numpy()
+    assert weights.shape == (2,)
+    assert weights[1] > weights[0] > 0.0
+    assert np.isclose(weights[0], 32.0 / (2.0 * 26.0), atol=1e-5)
+    assert np.isclose(weights[1], 32.0 / (2.0 * 6.0), atol=1e-5)
+
+
 def _run_standalone() -> int:
     tests = [
         test_directory_structure_exists,
@@ -407,6 +429,7 @@ def _run_standalone() -> int:
         test_master_benchmark_metric_helpers,
         test_restricted_torch_model_trains_with_mask,
         test_projected_attack_proxy_applies_projector,
+        test_adversarial_training_uses_balanced_class_weights,
     ]
     passed = 0
     skipped = 0

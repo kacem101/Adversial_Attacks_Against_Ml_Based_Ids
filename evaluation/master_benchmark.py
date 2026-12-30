@@ -369,6 +369,9 @@ def _evaluate_adversarial_sets(
     # Known source model names for transfer mapping (baseline attack files).
     baseline_source_names = [n for n in ("ann_baseline", "cnn_baseline", "rf_baseline") if n]
     loaded_names = sorted(models.keys(), key=len, reverse=True)
+    # Cache each target model's clean predictions on each base subset (test / test_mal_1k).
+    # This avoids repeated full-split inference across attack files and gives paired clean recall.
+    clean_pred_cache: dict[tuple[str, str], np.ndarray] = {}
 
     for adv_path in adv_files:
         stem = adv_path.stem
@@ -460,7 +463,16 @@ def _evaluate_adversarial_sets(
 
         for target_model_name, evaluation_mode in uniq_targets:
             model = models[target_model_name]
-            pred_clean_tp, _ = _predict_labels_and_scores(model, X_orig)
+            cache_key = (target_model_name, subset_name)
+            if cache_key not in clean_pred_cache:
+                clean_pred_cache[cache_key], _ = _predict_labels_and_scores(model, X_base)
+            pred_full_clean = clean_pred_cache[cache_key]
+            mal_mask = y_base == 1
+            clean_attack_recall = (
+                float(np.mean(pred_full_clean[mal_mask] == 1)) if np.any(mal_mask) else 0.0
+            )
+            pred_clean_tp = pred_full_clean[tp_idx]
+            n_clean_tp = int(np.sum(pred_clean_tp == 1))
             pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
             asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
 
@@ -471,10 +483,21 @@ def _evaluate_adversarial_sets(
             else:
                 scenario = "non_adaptive"
 
-            # Per-family ASR on TP subset (target model's own TPs via compute_tp_asr).
+            # Per-family ASR on TP subset (target model's own TPs via compute_tp_asr),
+            # always paired with the target model's clean attack recall.
             for fam_name in sorted(np.unique(fam_tp).tolist()):
                 m = np.asarray(fam_tp) == fam_name
                 fam_asr = compute_tp_asr(y_tp[m], pred_clean_tp[m], pred_adv_tp[m])
+                if family_base is not None:
+                    fam_recall_mask = mal_mask & (np.asarray(family_base) == fam_name)
+                else:
+                    fam_recall_mask = np.zeros(len(y_base), dtype=bool)
+                    fam_recall_mask[tp_idx[np.asarray(fam_tp) == fam_name]] = True
+                fam_recall = (
+                    float(np.mean(pred_full_clean[fam_recall_mask] == 1))
+                    if np.any(fam_recall_mask)
+                    else 0.0
+                )
                 rows.append(
                     {
                         "model": target_model_name,
@@ -486,6 +509,8 @@ def _evaluate_adversarial_sets(
                         "subset": subset_name,
                         "family": str(fam_name),
                         "n_tp_family": int(np.sum(m)),
+                        "clean_attack_recall": float(fam_recall),
+                        "n_clean_tp": int(n_clean_tp),
                         "asr_tp_only": float(fam_asr),
                     }
                 )
@@ -501,6 +526,8 @@ def _evaluate_adversarial_sets(
                     "subset": subset_name,
                     "family": "ALL",
                     "n_tp_family": int(len(tp_idx)),
+                    "clean_attack_recall": float(clean_attack_recall),
+                    "n_clean_tp": int(n_clean_tp),
                     "asr_tp_only": float(asr),
                 }
             )
@@ -564,7 +591,11 @@ def _plot_asr(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
     overall = [r for r in asr_rows if r.get("family") == "ALL"]
     if not overall:
         return
-    labels = [f"{r['model']}<-{r.get('source_model','?')}::{r['attack_name']}[{r.get('scenario','?')}]" for r in overall]
+    labels = [
+        f"{r['model']}<-{r.get('source_model','?')}::{r['attack_name']}"
+        f"[{r.get('scenario','?')} | recall={float(r.get('clean_attack_recall', float('nan'))):.3f}]"
+        for r in overall
+    ]
     values = [float(r["asr_tp_only"]) for r in overall]
     fig, ax = plt.subplots(figsize=(max(12, len(labels) * 0.35), 5.5))
     ax.bar(np.arange(len(labels)), values)
@@ -572,11 +603,121 @@ def _plot_asr(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
     ax.set_xticklabels(labels, rotation=75, ha="right", fontsize=5)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("ASR (TP-only)")
-    ax.set_title("Adversarial ASR by Target<-Source/Attack (TP-only; transfer labeled)")
+    ax.set_title("Adversarial ASR by Target<-Source/Attack (paired with clean attack recall)")
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160)
     plt.close(fig)
+
+
+def _plot_epsilon_asr_curves(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
+    """Raw-unit epsilon-vs-ASR curves using M4's median |delta Flow Duration| (ms) table."""
+    try:
+        import matplotlib.pyplot as plt
+    except Exception as exc:  # pragma: no cover
+        raise RuntimeError("matplotlib is required for PNG export.") from exc
+
+    table_path = config.RESULTS_DIR / "m4_epsilon_translation_table.csv"
+    if not table_path.exists():
+        return
+    import csv
+
+    with table_path.open("r", encoding="utf-8", newline="") as handle:
+        raw_deltas: dict[str, float] = {}
+        for row in csv.DictReader(handle):
+            if row.get("feature") == "Flow Duration" and row.get("median_abs_delta_ms"):
+                try:
+                    raw_deltas[row["attack_file"]] = float(row["median_abs_delta_ms"])
+                except ValueError:
+                    pass
+    native = [
+        r
+        for r in asr_rows
+        if r.get("family") == "ALL"
+        and r.get("scenario") == "non_adaptive"
+        and ("fgsm" in r.get("attack_name", "") or "pgd" in r.get("attack_name", ""))
+        and r.get("attack_file") in raw_deltas
+    ]
+    if not native:
+        return
+
+    grouped: dict[tuple[str, str, str], list[tuple[float, float, float]]] = {}
+    for r in native:
+        name = r["attack_name"]
+        method = "fgsm" if "fgsm" in name else "pgd"
+        mode = "constrained" if "constrained" in name else "unconstrained"
+        key = (r["model"], method, mode)
+        grouped.setdefault(key, []).append(
+            (raw_deltas[r["attack_file"]], float(r["asr_tp_only"]), float(r.get("clean_attack_recall", float("nan"))))
+        )
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    for (model, method, mode), points in sorted(grouped.items()):
+        points.sort()
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        recall = points[0][2]
+        ax.plot(
+            xs,
+            ys,
+            marker="o",
+            label=f"{model} {method} {mode} (recall={recall:.3f})",
+            linewidth=1.5,
+        )
+    ax.set_xlabel("Median raw-unit |Δ Flow Duration| (ms, M4 epsilon translation table)")
+    ax.set_ylabel("TP-only ASR")
+    ax.set_ylim(0, 1.05)
+    ax.set_title("Native Baseline: Raw-Unit Epsilon vs. ASR (paired with clean attack recall)")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=7, ncol=2)
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=160)
+    plt.close(fig)
+
+
+def _plot_scenario_bars(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
+    """Separate non-adaptive, transfer, and adaptive robustness bars with paired recall."""
+    try:
+        import matplotlib.pyplot as plt
+    except Exception as exc:  # pragma: no cover
+        raise RuntimeError("matplotlib is required for PNG export.") from exc
+
+    overall = [r for r in asr_rows if r.get("family") == "ALL"]
+    if not overall:
+        return
+    scenarios = ["non_adaptive", "non_adaptive_transfer", "adaptive"]
+    grouped: dict[str, dict[str, tuple[float, float]]] = {}
+    for r in overall:
+        s = r.get("scenario", "")
+        if s not in scenarios:
+            continue
+        m = r["model"]
+        grouped.setdefault(m, {}).setdefault(s, (float(r["asr_tp_only"]), float(r.get("clean_attack_recall", float("nan")))))
+
+    models = sorted(grouped.keys())
+    labels = [f"{m} (recall={_clean_recall_of_model(overall, m):.3f})" for m in models]
+    x = np.arange(len(models))
+    width = 0.26
+    fig, ax = plt.subplots(figsize=(max(10, len(models) * 1.1), 4.8))
+    for i, scenario in enumerate(scenarios):
+        vals = [grouped[m][scenario][0] if scenario in grouped[m] else np.nan for m in models]
+        ax.bar(x + (i - 1) * width, vals, width, label=f"{scenario} (mean ASR)")
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=20, ha="right", fontsize=8)
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("Mean TP-only ASR")
+    ax.set_title("Non-Adaptive vs. Transfer vs. Adaptive Robustness (paired clean attack recall)")
+    ax.legend()
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=160)
+    plt.close(fig)
+
+
+def _clean_recall_of_model(overall: list[dict[str, Any]], model: str) -> float:
+    vals = [float(r["clean_attack_recall"]) for r in overall if r["model"] == model and "clean_attack_recall" in r]
+    return float(np.mean(vals)) if vals else float("nan")
 
 
 def evaluate_model_suite(eval_only: bool = False) -> None:
@@ -626,7 +767,7 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
         family_rows,
         ["model", "family", "n_rows", "attack_rows", "benign_rows", "attack_detected_tp", "attack_missed_fn", "attack_recall", "benign_tn", "benign_fp", "benign_fpr"],
     )
-    asr_fields = ["model", "source_model", "evaluation_mode", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"]
+    asr_fields = ["model", "source_model", "evaluation_mode", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "clean_attack_recall", "n_clean_tp", "asr_tp_only"]
     _write_csv(asr_csv, asr_rows, asr_fields)
     # Keep non-adaptive, non-adaptive transfer, and adaptive results separate for reporting.
     non_adaptive_rows = [r for r in asr_rows if r.get("scenario") == "non_adaptive"]
@@ -638,6 +779,8 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
 
     _plot_clean_metrics(clean_rows, config.RESULTS_DIR / "master_clean_metrics.png")
     _plot_asr(asr_rows, config.RESULTS_DIR / "master_asr_tp_only.png")
+    _plot_epsilon_asr_curves(asr_rows, config.RESULTS_DIR / "master_epsilon_asr_curves.png")
+    _plot_scenario_bars(asr_rows, config.RESULTS_DIR / "master_scenario_asr_bars.png")
 
     summary = {
         "eval_only": bool(eval_only),
@@ -647,6 +790,8 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
         "asr_rows": len(asr_rows),
         "notes": [
             "ASR is TP-only (computed over malicious samples correctly detected before attack).",
+            "Every ASR row reports clean_attack_recall (target clean detection recall on the aligned subset) next to asr_tp_only.",
+            "Non-adaptive, non-adaptive transfer, and adaptive results are written to separate CSVs.",
             "No training is performed by this benchmark; it only evaluates frozen artifacts.",
             "If adversarial/defended artifacts are missing, results include available clean baselines only.",
         ],
@@ -659,6 +804,8 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
             "asr_adaptive_csv": str(config.RESULTS_DIR / "master_asr_adaptive.csv"),
             "clean_plot": str(config.RESULTS_DIR / "master_clean_metrics.png"),
             "asr_plot": str(config.RESULTS_DIR / "master_asr_tp_only.png"),
+            "epsilon_asr_plot": str(config.RESULTS_DIR / "master_epsilon_asr_curves.png"),
+            "scenario_bars_plot": str(config.RESULTS_DIR / "master_scenario_asr_bars.png"),
         },
     }
     with summary_json.open("w", encoding="utf-8") as handle:

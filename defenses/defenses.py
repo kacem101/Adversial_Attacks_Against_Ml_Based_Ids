@@ -165,42 +165,50 @@ class RestrictedFeatureClassifier:
         return np.argmax(probs, axis=1)
 
 
-class _ProjectedAttackProxy:
-    """Minimal ART-attack proxy that applies a domain projector after generation.
+def _make_projected_attack(base_attack: Any, projector: Any) -> Any:
+    """Wrap an ART evasion attack so outputs are projected by M4's domain projector.
 
-    Used by Member 5 to enforce M4's 4-step projection during adversarial training.
-    The base attack is expected to be an ART evasion attack (e.g., PGD).
+    Returns an EvasionAttack instance (required by ART AdversarialTrainer).
     """
+    try:
+        from art.attacks.attack import EvasionAttack
+    except Exception as exc:  # pragma: no cover
+        raise RuntimeError(
+            "Missing dependency for adversarial training: ART EvasionAttack import failed."
+        ) from exc
 
-    def __init__(self, base_attack: Any, projector: Any):
-        self.base_attack = base_attack
-        self.projector = projector
-        # Mirror attributes ART's AdversarialTrainer may inspect.
-        self.estimator = getattr(base_attack, "estimator", None)
-        self._targeted = bool(getattr(base_attack, "targeted", False))
-        self.summary_writer = getattr(base_attack, "summary_writer", False)
+    class _ProjectedAttackProxy(EvasionAttack):
+        _estimator_requirements = getattr(base_attack, "_estimator_requirements", ())
 
-    @property
-    def targeted(self) -> bool:
-        return self._targeted
+        def __init__(self) -> None:
+            super().__init__(estimator=getattr(base_attack, "estimator", None))
+            self.base_attack = base_attack
+            self.projector = projector
+            self._targeted = bool(getattr(base_attack, "targeted", False))
 
-    @targeted.setter
-    def targeted(self, value: bool) -> None:
-        self._targeted = bool(value)
-        if hasattr(self.base_attack, "targeted"):
-            self.base_attack.targeted = bool(value)
+        @property
+        def targeted(self) -> bool:
+            return self._targeted
 
-    def generate(self, x: np.ndarray, y: np.ndarray | None = None, **kwargs: Any) -> np.ndarray:
-        x_adv = self.base_attack.generate(x=x, y=y, **kwargs)
-        try:
-            projected = self.projector(np.asarray(x_adv, dtype=np.float32), np.asarray(x, dtype=np.float32))
-        except NotImplementedError as exc:
-            raise RuntimeError(
-                "M4 dependency missing: constraints.domain_constraints.project_adversarial_examples "
-                "is not implemented yet (Member 4 owns constraints/domain_constraints.py). "
-                "Adversarial inoculation with M4-projected PGD is blocked until that projector exists."
-            ) from exc
-        return np.asarray(projected, dtype=np.float32)
+        @targeted.setter
+        def targeted(self, value: bool) -> None:
+            self._targeted = bool(value)
+            if hasattr(self.base_attack, "targeted"):
+                self.base_attack.targeted = bool(value)
+
+        def generate(self, x: np.ndarray, y: np.ndarray | None = None, **kwargs: Any) -> np.ndarray:
+            x_adv = self.base_attack.generate(x=x, y=y, **kwargs)
+            try:
+                projected = self.projector(np.asarray(x_adv, dtype=np.float32), np.asarray(x, dtype=np.float32))
+            except NotImplementedError as exc:
+                raise RuntimeError(
+                    "M4 dependency missing: constraints.domain_constraints.project_adversarial_examples "
+                    "is not implemented yet (Member 4 owns constraints/domain_constraints.py). "
+                    "Adversarial inoculation with M4-projected PGD is blocked until that projector exists."
+                ) from exc
+            return np.asarray(projected, dtype=np.float32)
+
+    return _ProjectedAttackProxy()
 
 
 def _resolve_projector(attack_cfg: dict[str, Any]) -> Any | None:
@@ -293,7 +301,7 @@ def train_adversarial_nn(
     attack = _build_pgd_attack(estimator, X, cfg)
     projector = _resolve_projector(cfg)
     if projector is not None:
-        attack = _ProjectedAttackProxy(attack, projector)
+        attack = _make_projected_attack(attack, projector)
 
     ratio = float(cfg.get("ratio", 0.5))
     if not (0.0 < ratio <= 1.0):

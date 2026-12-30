@@ -352,9 +352,11 @@ def _evaluate_adversarial_sets(
 ) -> list[dict[str, Any]]:
     """Evaluate available adversarial .npy sets.
 
-    For M2 whitebox suite files named like '{model}_{attack}_{mode}.npy' generated over the
-    TP subset, we recompute TP indices from clean predictions to align labels.
-    If alignment is ambiguous, we fail with a clear message.
+    Native: attack file source model == target model (existing behavior).
+    Transfer (non-adaptive): baseline attack sets (ann_baseline/cnn_baseline) evaluated on
+    other target models (restricted/adv baselines) as transfer attacks. Uses the source
+    model's TP index file for alignment; TP-only ASR is computed over the TARGET model's
+    own correctly detected samples (compute_tp_asr).
     """
     rows: list[dict[str, Any]] = []
     adv_files = _discover_adversarial_sets()
@@ -364,23 +366,31 @@ def _evaluate_adversarial_sets(
     y_test = np.asarray(y_test).astype(np.int64).reshape(-1)
     family_test = np.asarray(family_test)
 
+    # Known source model names for transfer mapping (baseline attack files).
+    baseline_source_names = [n for n in ("ann_baseline", "cnn_baseline", "rf_baseline") if n]
+    loaded_names = sorted(models.keys(), key=len, reverse=True)
+
     for adv_path in adv_files:
         stem = adv_path.stem
-        # Expected: <model_name>_<attack...>_(unconstrained|constrained|adaptive...)
-        model_name = None
-        for candidate in sorted(models.keys(), key=len, reverse=True):
+        # Identify source model from filename prefix.
+        source_model_name = None
+        for candidate in loaded_names:
             if stem.startswith(candidate + "_"):
-                model_name = candidate
+                source_model_name = candidate
                 break
-        if model_name is None:
-            # Skip unknown model naming but keep it explicit in results by raising? Better fail clearly.
+        if source_model_name is None:
+            # allow mapping to known baseline sources even if not loaded? no, need loaded for alignment context
+            for candidate in baseline_source_names:
+                if stem.startswith(candidate + "_"):
+                    source_model_name = candidate
+                    break
+        if source_model_name is None:
             raise ValueError(
-                f"Cannot map adversarial file '{adv_path.name}' to a loaded model. "
+                f"Cannot map adversarial file '{adv_path.name}' to a known source model. "
                 "Expected filename to start with a known model name (e.g., ann_baseline_...). "
                 "Owner/blocker: Member 2/3 naming convention or benchmark loader mapping (Member 5)."
             )
 
-        model = models[model_name]
         X_adv = np.load(adv_path, allow_pickle=False)
         X_adv = np.asarray(X_adv, dtype=np.float32)
         if X_adv.ndim != 2:
@@ -388,20 +398,20 @@ def _evaluate_adversarial_sets(
 
         # Alignment rule (verified against constraints/audit_attacks.py):
         # mal1k/deepfool/zoo sets belong to X_test_mal_1k; others belong to X_test.
-        # Use the matching *_tp_idx.npy files saved by M2/M3.
+        # Use the matching *_tp_idx.npy files saved by M2/M3 for the SOURCE model.
         if _is_mal1k_attack(stem):
             X_base = _load_npy(config.FROZEN_SPLITS_DIR / "X_test_mal_1k.npy", "Member 1", "frozen malicious 1k subset")
             y_base = _load_npy(config.FROZEN_SPLITS_DIR / "y_test_mal_1k.npy", "Member 1", "frozen malicious 1k labels").astype(np.int64).reshape(-1)
             fam_path = config.FROZEN_SPLITS_DIR / "family_test_mal_1k.npy"
             family_base = np.load(fam_path, allow_pickle=True) if fam_path.exists() else None
             subset_name = "test_mal_1k"
-            tp_idx_path = config.GENERATED_ADV_DIR / f"{model_name}_mal1k_tp_idx.npy"
+            tp_idx_path = config.GENERATED_ADV_DIR / f"{source_model_name}_mal1k_tp_idx.npy"
         else:
             X_base = X_test
             y_base = y_test
             family_base = family_test
             subset_name = "test"
-            tp_idx_path = config.GENERATED_ADV_DIR / f"{model_name}_test_tp_idx.npy"
+            tp_idx_path = config.GENERATED_ADV_DIR / f"{source_model_name}_test_tp_idx.npy"
 
         tp_idx = np.load(_require_file(tp_idx_path, "Member 2/3", f"TP index file for {adv_path.name}"), allow_pickle=False)
         tp_idx = np.asarray(tp_idx).astype(np.int64).reshape(-1)
@@ -420,47 +430,80 @@ def _evaluate_adversarial_sets(
         if len(X_adv) != len(tp_idx):
             raise ValueError(
                 f"Cannot align adversarial set {adv_path.name} (n={len(X_adv)}) to TP subset "
-                f"{tp_idx_path.name} (n_tp={len(tp_idx)}) for model {model_name} on {subset_name}. "
+                f"{tp_idx_path.name} (n_tp={len(tp_idx)}) for source {source_model_name} on {subset_name}. "
                 "Owner/blocker: Member 2/3 must provide matching TP index metadata/naming; "
                 "Member 5 benchmark refuses to guess alignment."
             )
 
-        pred_clean_tp, _ = _predict_labels_and_scores(model, X_orig)
-        pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
-        pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
-        asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
-        attack_name = stem[len(model_name) + 1 :]
-        scenario = "adaptive" if "adaptive" in attack_name.lower() else "non_adaptive"
+        attack_name = stem[len(source_model_name) + 1 :]
+        is_adaptive = "adaptive" in attack_name.lower()
 
-        # Per-family ASR on TP subset.
-        for fam_name in sorted(np.unique(fam_tp).tolist()):
-            m = np.asarray(fam_tp) == fam_name
-            fam_asr = compute_tp_asr(y_tp[m], pred_clean_tp[m], pred_adv_tp[m])
+        # Determine target models for this attack file.
+        target_names: list[tuple[str, str]] = []  # (target_model_name, evaluation_mode)
+        if source_model_name in models:
+            target_names.append((source_model_name, "native"))
+        # Transfer: evaluate baseline-source non-adaptive attacks on other loaded models (restricted/adv/ensemble etc.).
+        if (not is_adaptive) and (source_model_name in {"ann_baseline", "cnn_baseline", "rf_baseline"}):
+            for tname in loaded_names:
+                if tname == source_model_name:
+                    continue
+                # keep transfer focused on M5 defended/restricted models + baselines/ensemble for comparison
+                target_names.append((tname, "transfer"))
+
+        # De-dup while preserving order
+        seen_targets: set[tuple[str, str]] = set()
+        uniq_targets: list[tuple[str, str]] = []
+        for item in target_names:
+            if item not in seen_targets:
+                uniq_targets.append(item)
+                seen_targets.add(item)
+
+        for target_model_name, evaluation_mode in uniq_targets:
+            model = models[target_model_name]
+            pred_clean_tp, _ = _predict_labels_and_scores(model, X_orig)
+            pred_adv_tp, _ = _predict_labels_and_scores(model, X_adv)
+            asr = compute_tp_asr(y_tp, pred_clean_tp, pred_adv_tp)
+
+            if is_adaptive:
+                scenario = "adaptive"
+            elif evaluation_mode == "transfer":
+                scenario = "non_adaptive_transfer"
+            else:
+                scenario = "non_adaptive"
+
+            # Per-family ASR on TP subset (target model's own TPs via compute_tp_asr).
+            for fam_name in sorted(np.unique(fam_tp).tolist()):
+                m = np.asarray(fam_tp) == fam_name
+                fam_asr = compute_tp_asr(y_tp[m], pred_clean_tp[m], pred_adv_tp[m])
+                rows.append(
+                    {
+                        "model": target_model_name,
+                        "source_model": source_model_name,
+                        "evaluation_mode": evaluation_mode,
+                        "attack_file": adv_path.name,
+                        "attack_name": attack_name,
+                        "scenario": scenario,
+                        "subset": subset_name,
+                        "family": str(fam_name),
+                        "n_tp_family": int(np.sum(m)),
+                        "asr_tp_only": float(fam_asr),
+                    }
+                )
+
             rows.append(
                 {
-                    "model": model_name,
+                    "model": target_model_name,
+                    "source_model": source_model_name,
+                    "evaluation_mode": evaluation_mode,
                     "attack_file": adv_path.name,
                     "attack_name": attack_name,
                     "scenario": scenario,
                     "subset": subset_name,
-                    "family": str(fam_name),
-                    "n_tp_family": int(np.sum(m)),
-                    "asr_tp_only": float(fam_asr),
+                    "family": "ALL",
+                    "n_tp_family": int(len(tp_idx)),
+                    "asr_tp_only": float(asr),
                 }
             )
-
-        rows.append(
-            {
-                "model": model_name,
-                "attack_file": adv_path.name,
-                "attack_name": attack_name,
-                "scenario": scenario,
-                "subset": subset_name,
-                "family": "ALL",
-                "n_tp_family": int(len(tp_idx)),
-                "asr_tp_only": float(asr),
-            }
-        )
 
     return rows
 
@@ -521,15 +564,15 @@ def _plot_asr(asr_rows: list[dict[str, Any]], out_path: Path) -> None:
     overall = [r for r in asr_rows if r.get("family") == "ALL"]
     if not overall:
         return
-    labels = [f"{r['model']}::{r['attack_name']}[{r.get('scenario','?')}]" for r in overall]
+    labels = [f"{r['model']}<-{r.get('source_model','?')}::{r['attack_name']}[{r.get('scenario','?')}]" for r in overall]
     values = [float(r["asr_tp_only"]) for r in overall]
-    fig, ax = plt.subplots(figsize=(max(10, len(labels) * 0.45), 5.0))
+    fig, ax = plt.subplots(figsize=(max(12, len(labels) * 0.35), 5.5))
     ax.bar(np.arange(len(labels)), values)
     ax.set_xticks(np.arange(len(labels)))
-    ax.set_xticklabels(labels, rotation=60, ha="right", fontsize=7)
+    ax.set_xticklabels(labels, rotation=75, ha="right", fontsize=5)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("ASR (TP-only)")
-    ax.set_title("Adversarial ASR by Model/Attack (TP-only; non-adaptive/adaptive labeled)")
+    ax.set_title("Adversarial ASR by Target<-Source/Attack (TP-only; transfer labeled)")
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160)
@@ -583,18 +626,15 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
         family_rows,
         ["model", "family", "n_rows", "attack_rows", "benign_rows", "attack_detected_tp", "attack_missed_fn", "attack_recall", "benign_tn", "benign_fp", "benign_fpr"],
     )
-    _write_csv(
-        asr_csv,
-        asr_rows,
-        ["model", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"],
-    )
-    # Keep non-adaptive and adaptive results separate for reporting.
+    asr_fields = ["model", "source_model", "evaluation_mode", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"]
+    _write_csv(asr_csv, asr_rows, asr_fields)
+    # Keep non-adaptive, non-adaptive transfer, and adaptive results separate for reporting.
     non_adaptive_rows = [r for r in asr_rows if r.get("scenario") == "non_adaptive"]
+    transfer_rows = [r for r in asr_rows if r.get("scenario") == "non_adaptive_transfer"]
     adaptive_rows = [r for r in asr_rows if r.get("scenario") == "adaptive"]
-    _write_csv(config.RESULTS_DIR / "master_asr_non_adaptive.csv", non_adaptive_rows,
-               ["model", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"])
-    _write_csv(config.RESULTS_DIR / "master_asr_adaptive.csv", adaptive_rows,
-               ["model", "attack_file", "attack_name", "scenario", "subset", "family", "n_tp_family", "asr_tp_only"])
+    _write_csv(config.RESULTS_DIR / "master_asr_non_adaptive.csv", non_adaptive_rows, asr_fields)
+    _write_csv(config.RESULTS_DIR / "master_asr_transfer.csv", transfer_rows, asr_fields)
+    _write_csv(config.RESULTS_DIR / "master_asr_adaptive.csv", adaptive_rows, asr_fields)
 
     _plot_clean_metrics(clean_rows, config.RESULTS_DIR / "master_clean_metrics.png")
     _plot_asr(asr_rows, config.RESULTS_DIR / "master_asr_tp_only.png")
@@ -615,6 +655,7 @@ def evaluate_model_suite(eval_only: bool = False) -> None:
             "family_csv": str(family_csv),
             "asr_csv": str(asr_csv),
             "asr_non_adaptive_csv": str(config.RESULTS_DIR / "master_asr_non_adaptive.csv"),
+            "asr_transfer_csv": str(config.RESULTS_DIR / "master_asr_transfer.csv"),
             "asr_adaptive_csv": str(config.RESULTS_DIR / "master_asr_adaptive.csv"),
             "clean_plot": str(config.RESULTS_DIR / "master_clean_metrics.png"),
             "asr_plot": str(config.RESULTS_DIR / "master_asr_tp_only.png"),

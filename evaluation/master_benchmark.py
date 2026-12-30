@@ -64,31 +64,37 @@ def _predict_labels_and_scores(model: Any, X: np.ndarray) -> tuple[np.ndarray, n
     if X_arr.ndim != 2:
         raise ValueError(f"X must be 2D for prediction, got shape {X_arr.shape}.")
 
-    # Torch nn.Module
+    # Torch nn.Module (device-aware, batched; do not swallow torch errors).
     try:
         import torch
-        import torch.nn as nn  # noqa: F401
 
-        if isinstance(model, torch.nn.Module):
-            model.eval()
-            probs = []
-            with torch.no_grad():
-                for start in range(0, len(X_arr), 8192):
-                    xb = torch.from_numpy(X_arr[start : start + 8192])
-                    logits = model(xb)
-                    if logits.ndim == 1:
-                        # Binary logit
-                        p1 = torch.sigmoid(logits)
-                        p2 = torch.stack([1.0 - p1, p1], dim=1)
-                    else:
-                        p2 = torch.softmax(logits[:, :2], dim=1)
-                    probs.append(p2.cpu().numpy())
-            prob = np.concatenate(probs, axis=0)
-            pred = np.argmax(prob, axis=1)
-            return pred.astype(np.int64), prob[:, 1].astype(np.float64)
+        is_torch = isinstance(model, torch.nn.Module)
     except Exception:
-        # Fall through to sklearn-like interfaces.
-        pass
+        is_torch = False
+
+    if is_torch:
+        import torch
+
+        model.eval()
+        try:
+            device = next(model.parameters()).device
+        except StopIteration:
+            device = torch.device("cpu")
+        probs = []
+        with torch.no_grad():
+            for start in range(0, len(X_arr), 8192):
+                xb = torch.from_numpy(X_arr[start : start + 8192]).to(device)
+                logits = model(xb)
+                if logits.ndim == 1:
+                    # Binary logit
+                    p1 = torch.sigmoid(logits)
+                    p2 = torch.stack([1.0 - p1, p1], dim=1)
+                else:
+                    p2 = torch.softmax(logits[:, :2], dim=1)
+                probs.append(p2.detach().cpu().numpy())
+        prob = np.concatenate(probs, axis=0)
+        pred = np.argmax(prob, axis=1)
+        return pred.astype(np.int64), prob[:, 1].astype(np.float64)
 
     if hasattr(model, "predict_proba"):
         prob = np.asarray(model.predict_proba(X_arr))

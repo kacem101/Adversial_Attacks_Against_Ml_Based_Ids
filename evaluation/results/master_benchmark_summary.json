@@ -15,7 +15,7 @@
   ],
   "clean_rows": 11,
   "family_rows": 154,
-  "asr_rows": 4568,
+  "asr_rows": 4610,
   "notes": [
     "ASR is TP-only (computed over malicious samples correctly detected before attack).",
     "Every ASR row reports clean_attack_recall (target clean detection recall on the aligned subset) next to asr_tp_only.",
@@ -31,11 +31,11 @@
     "asr_transfer_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_transfer.csv",
     "asr_adaptive_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_adaptive.csv",
     "asr_blackbox_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_blackbox.csv",
+    "asr_blackbox_val_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_blackbox_val.csv",
+    "asr_blackbox_test_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_blackbox_test.csv",
     "clean_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_clean_metrics.png",
     "asr_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_tp_only.png",
     "epsilon_asr_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_epsilon_asr_curves.png",
-    "scenario_bars_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_scenario_asr_bars.png",
-    "asr_blackbox_val_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_blackbox_val.csv",
-    "asr_blackbox_test_csv": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_asr_blackbox_test.csv"
+    "scenario_bars_plot": "C:\\Users\\priof\\OneDrive\\Desktop\\New folder\\Adversial_Attacks_Against_Ml_Based_Ids\\evaluation\\results\\master_scenario_asr_bars.png"
   }
 }

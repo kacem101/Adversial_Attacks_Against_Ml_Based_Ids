@@ -1,6 +1,6 @@
 # Section 5 (Draft) — Inoculation, Restricted-Feature Defense & Master Benchmark (Member 5)
 
-**Status:** Based on real frozen-test evaluation (`n=388,186`) and real defended checkpoints trained **only on `X_train_main`**, with **all tuning/selection on `X_val`/`y_val`**. `rf_adv` is now **complete**: offline augmentation uses 30,000 train-only M2 constrained PGD samples **plus M3's 29,568 train-only surrogate PGD samples** (verified from `X_train_main`; no `X_val`/`X_test` used). M3 black-box sets are evaluated with paired recall, keeping **IDSGAN (`X_val`) separate from `X_test`**. M2 adaptive sets are **not reported** (waiting / provenance unverified against current checkpoints). No test data were ever used for training or checkpoint selection.
+**Status:** Based on real frozen-test evaluation (`n=388,186`) and real defended checkpoints trained **only on `X_train_main`**, with **all tuning/selection on `X_val`/`y_val`**. `rf_adv` is now **complete**: offline augmentation uses 30,000 train-only M2 constrained PGD samples **plus M3's 29,568 train-only surrogate PGD samples** (verified from `X_train_main`; no `X_val`/`X_test` used). M3 black-box sets are evaluated with paired recall, keeping **IDSGAN (`X_val`) separate from `X_test`**. M2 adaptive PGD sets are present and evaluated; validity/outdatedness is documented per set below (with evidence). No test data were ever used for training or checkpoint selection.
 
 ## 5.1 Scope and metric discipline
 - ASR is **TP-only**: denominator = malicious samples correctly detected before attack by the **target** model; numerator = those flipped to benign.
@@ -140,9 +140,68 @@ Query-limited ZOO (`zoo_{rf,ann,cnn,ensemble}.npy`, 1,000 rows each from `X_test
 | RF baseline (zoo_rf) | 0.9960 | 0.0040 |
 | Ensemble baseline (zoo_ensemble) | 0.9940 | 0.0070 |
 
-## 5.6 Adaptive results — WAITING (excluded from claims)
-- 30 M2 adaptive `.npy` sets plus corresponding `_test_tp_idx.npy` files are present and populate `master_asr_adaptive.csv` (318 rows), but are **left marked as waiting** per team decision: provenance against the current frozen checkpoints has not been verified by Member 5, and `ensemble_hardened_*_adaptive.npy` sets predate the `rf_adv` M2+M3 retrain, so they are **outdated for the current ensemble**. M2 must confirm/regenerate adaptive sets against the current `rf_adv`, `ann_adv`, `cnn_adv`, restricted, and rebuilt `ensemble_hardened` checkpoints before any adaptive ASR is reported.
-- **Checkpoint staleness warning:** `ann_adv.pt`, `cnn_adv.pt`, `ann_restricted.pt`, `cnn_restricted.pt`, and now `rf_adv.joblib` were retrained/replaced. Any adaptive set generated against an earlier version of these checkpoints must not be reported as adaptive robustness for the current checkpoints.
+## 5.6 Adaptive results (M2 Day 5; validity checked)
+
+**Files checked (30 adaptive + 5 TP-index files):** `attacks/generated_adv/{ann_adv,cnn_adv,ann_restricted,cnn_restricted,ensemble_hardened}_pgd_eps{0.05,0.10,0.20}_adaptive{,_inloop}.npy` and matching `*_test_tp_idx.npy`.
+
+**When added (git evidence):** first added in commit `4244ead` (2026-12-30 16:57:54 +0100, "feat(m2): run Day 5 adaptive PGD..."); regenerated in commit `fb21b99` (2026-12-30 21:20:11 +0100, "feat(m2): regenerate Day 5 adaptive PGD against finalized PR #19 defended models"). Working tree files are identical to committed versions (`git status` clean for these paths).
+
+**Checkpoint-vs-file evidence:** current defended checkpoints — `ann_adv.pt` 2026-12-30 13:27:33, `cnn_adv.pt` 2026-12-30 13:27:33, `ann_restricted.pt` 2026-12-30 13:12:46, `cnn_restricted.pt` 2026-12-30 13:16:11, `rf_adv.joblib` 2026-12-30 18:37:48 (M5 retrain, M2+M3). Adaptive `.npy`/`*_test_tp_idx.npy` files are dated 2026-12-30 23:32-23:33 local (after all current checkpoints).
+
+**TP-index / model-consistency evidence (current checkpoints, loaded with M2's own loader/mask logic):**
+- `ann_adv`: current TPs = 58,690, saved `ann_adv_test_tp_idx.npy` = 58,690, exact match = **True**; all 6 adv shapes = (58690, 68).
+- `cnn_adv`: 57,148 / 57,148, exact match = **True**; shapes (57148, 68).
+- `ann_restricted`: 59,184 / 59,184, exact match = **True**; shapes (59184, 68).
+- `cnn_restricted`: 57,951 / 57,951, exact match = **True**; shapes (57951, 68).
+- `ensemble_hardened`: 58,753 / 58,753, exact match = **True**; shapes (58753, 68).
+
+**`ensemble_hardened` / `rf_adv` dependency check (`attacks/whitebox_attacks.py`):** `run_day5_adaptive()` loads only `ann_adv.pt`, `cnn_adv.pt`, `ann_restricted.pt`, `cnn_restricted.pt` (no `rf_adv.joblib`). It builds `ensemble_hardened` as `DifferentiableSubEnsemble(loaded_torch["ann_adv"], loaded_torch["cnn_adv"])` wrapped with ART (`wrap_with_art(...)`) — **no RF component**. TP indices are computed from that same ANN+CNN subensemble (`true_positive_mask(est, X_test, y_test)`) and the PGD attack is run against that same estimator. Therefore the `ensemble_hardened` adaptive attack and TP indices **do not depend on `rf_adv`**, and M5's `rf_adv` retrain does **not** make these `ensemble_hardened` adaptive sets outdated.
+
+**Caveat (naming/target mismatch, reported honestly):** M2's adaptive `ensemble_hardened` target is an ANN+CNN differentiable subensemble (as coded). M5's benchmark `ensemble_hardened` model is the RF+ANN+CNN soft-voting ensemble rebuilt via M1's `build_hardened_ensemble(rf_adv, ann_adv, cnn_adv)`. The adaptive rows below evaluate M2's ANN+CNN-adaptive samples against the benchmark RF+ANN+CNN ensemble (transfer-like relative to the exact attack target), not a gradient attack against the RF+ANN+CNN soft-voting model itself. This does **not** invalidate the files; it means they should be labeled as "adaptive against ANN+CNN hardened subensemble (M2 code name: ensemble_hardened), evaluated on RF+ANN+CNN hardened ensemble" unless M2 reruns against the RF+ANN+CNN target.
+
+**Validity marking (all 30):**
+| File group | Mark | Evidence |
+|---|---|---|
+| `ann_adv_pgd_eps{0.05,0.10,0.20}_adaptive{,_inloop}.npy` | **Valid (evidence-consistent)** | TP idx exact match to current `ann_adv.pt`; regenerated after checkpoint; shape/count match. |
+| `cnn_adv_pgd_eps{0.05,0.10,0.20}_adaptive{,_inloop}.npy` | **Valid (evidence-consistent)** | TP idx exact match to current `cnn_adv.pt`; regenerated after checkpoint; shape/count match. |
+| `ann_restricted_pgd_eps{0.05,0.10,0.20}_adaptive{,_inloop}.npy` | **Valid (evidence-consistent)** | TP idx exact match to current `ann_restricted.pt` (M2 masked loader compatible); regenerated after checkpoint; shape/count match. |
+| `cnn_restricted_pgd_eps{0.05,0.10,0.20}_adaptive{,_inloop}.npy` | **Valid (evidence-consistent)** | TP idx exact match to current `cnn_restricted.pt`; regenerated after checkpoint; shape/count match. |
+| `ensemble_hardened_pgd_eps{0.05,0.10,0.20}_adaptive{,_inloop}.npy` | **Valid for M2's ANN+CNN subensemble target; not outdated due to rf_adv** | TP idx exact match to current ANN+CNN `DifferentiableSubEnsemble`; M2 code uses no `rf_adv`; regenerated after checkpoints. Caveat: benchmark ensemble includes RF, so this is not a native gradient attack on the RF+ANN+CNN soft-voting ensemble. |
+
+**Adaptive results (valid files only; TP-only ASR, clean recall beside every ASR; source = `master_asr_adaptive.csv` ALL rows):**
+
+| Target | Attack | Clean recall | n_clean_TP | TP-only ASR |
+|---|---|---:|---:|---:|
+| ann_adv | pgd_eps0.05_adaptive | 0.9767 | 58690 | 0.0285 |
+| ann_adv | pgd_eps0.05_adaptive_inloop | 0.9767 | 58690 | 0.0347 |
+| ann_adv | pgd_eps0.10_adaptive | 0.9767 | 58690 | 0.0285 |
+| ann_adv | pgd_eps0.10_adaptive_inloop | 0.9767 | 58690 | 0.0535 |
+| ann_adv | pgd_eps0.20_adaptive | 0.9767 | 58690 | 0.0530 |
+| ann_adv | pgd_eps0.20_adaptive_inloop | 0.9767 | 58690 | 0.1065 |
+| ann_restricted | pgd_eps0.05_adaptive | 0.9849 | 59184 | 0.0000 |
+| ann_restricted | pgd_eps0.05_adaptive_inloop | 0.9849 | 59184 | 0.0000 |
+| ann_restricted | pgd_eps0.10_adaptive | 0.9849 | 59184 | 0.0000 |
+| ann_restricted | pgd_eps0.10_adaptive_inloop | 0.9849 | 59184 | 0.0000 |
+| ann_restricted | pgd_eps0.20_adaptive | 0.9849 | 59184 | 0.0000 |
+| ann_restricted | pgd_eps0.20_adaptive_inloop | 0.9849 | 59184 | 0.0000 |
+| cnn_adv | pgd_eps0.05_adaptive | 0.9510 | 57148 | 0.0378 |
+| cnn_adv | pgd_eps0.05_adaptive_inloop | 0.9510 | 57148 | 0.0471 |
+| cnn_adv | pgd_eps0.10_adaptive | 0.9510 | 57148 | 0.0744 |
+| cnn_adv | pgd_eps0.10_adaptive_inloop | 0.9510 | 57148 | 0.0649 |
+| cnn_adv | pgd_eps0.20_adaptive | 0.9510 | 57148 | 0.2155 |
+| cnn_adv | pgd_eps0.20_adaptive_inloop | 0.9510 | 57148 | 0.2109 |
+| cnn_restricted | pgd_eps0.05_adaptive | 0.9644 | 57951 | 0.0000 |
+| cnn_restricted | pgd_eps0.05_adaptive_inloop | 0.9644 | 57951 | 0.0000 |
+| cnn_restricted | pgd_eps0.10_adaptive | 0.9644 | 57951 | 0.0000 |
+| cnn_restricted | pgd_eps0.10_adaptive_inloop | 0.9644 | 57951 | 0.0000 |
+| cnn_restricted | pgd_eps0.20_adaptive | 0.9644 | 57951 | 0.0000 |
+| cnn_restricted | pgd_eps0.20_adaptive_inloop | 0.9644 | 57951 | 0.0000 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.05_adaptive | 0.9875 | 58701 | 0.0253 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.05_adaptive_inloop | 0.9875 | 58701 | 0.0273 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.10_adaptive | 0.9875 | 58701 | 0.0217 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.10_adaptive_inloop | 0.9875 | 58701 | 0.0185 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.20_adaptive | 0.9875 | 58701 | 0.0441 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.20_adaptive_inloop | 0.9875 | 58701 | 0.0802 |
 
 ## 5.7 Training details (real, train-only)
 - **ANN_adv / CNN_adv:** ART `AdversarialTrainer` + M4-projected PGD-5 (`eps=0.1`, `eps_step=0.03`, `max_iter=5`, `batch_size=512`, `ratio=0.5`, `nb_epochs=3`, `projector=make_domain_projector()`), M1 balanced class weights, val-macro-F1 best-epoch selection; full `X_train_main` only.

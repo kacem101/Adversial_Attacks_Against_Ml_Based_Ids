@@ -1,0 +1,147 @@
+{
+  "attack_name": "zoo",
+  "target_model": "cnn",
+  "n_samples": 1000,
+  "n_features": 68,
+  "asr": 0.001059322033898305,
+  "realism_pass_rate": 0.999,
+  "random_seed": 42,
+  "attack_config": {
+    "max_iter": 50,
+    "apply_constraints": true
+  },
+  "feature_constraint_validation": {
+    "overall_pass_rate": 0.999,
+    "all_finite": true,
+    "immutability": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "max_abs_drift": 0.0
+    },
+    "bounds": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "integer_consistency": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "derived_rate_consistency": {
+      "pass_rate": 0.999,
+      "violating_rows": 1,
+      "violating_cells": 4,
+      "per_feature_violations": {
+        "Flow Bytes/s": 1,
+        "Flow Packets/s": 1,
+        "Fwd Packets/s": 1,
+        "Bwd Packets/s": 1
+      },
+      "max_rel_errors": {
+        "Flow Bytes/s": 0.043911926562060444,
+        "Flow Packets/s": 0.031249992279681782,
+        "Fwd Packets/s": 0.031249988155098458,
+        "Bwd Packets/s": 0.031250030191895706,
+        "Fwd Packet Length Mean": 2.9340846481318295e-06,
+        "Bwd Packet Length Mean": 5.143662330434988e-06,
+        "Avg Fwd Segment Size": 2.9340846481318295e-06,
+        "Avg Bwd Segment Size": 5.143662330434988e-06,
+        "Average Packet Size": 8.57329560233211e-06,
+        "Packet Length Variance": 0.023560575675219297,
+        "Down/Up Ratio": 1.6696369398161437e-08,
+        "Subflow Fwd Packets": 1.981220075160521e-07,
+        "Subflow Fwd Bytes": 2.956328057734936e-05,
+        "Subflow Bwd Packets": 6.030410789007533e-07,
+        "Subflow Bwd Bytes": 0.0005579015269177034
+      }
+    },
+    "non_negativity": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "baseline_orig_violating_rows": 1
+    }
+  },
+  "y_path": "attacks/generated_adv/zoo_cnn_y.npy",
+  "y_pred_clean_path": "attacks/generated_adv/zoo_cnn_y_pred_clean.npy",
+  "y_pred_adv_path": "attacks/generated_adv/zoo_cnn_y_pred_adv.npy",
+  "orig_path": "attacks/generated_adv/zoo_cnn_orig.npy",
+  "model_name": "cnn",
+  "n_tp": 944,
+  "n_invalid": 0,
+  "n_queries": 19880,
+  "elapsed_seconds": 19.999194329999682,
+  "realism": {
+    "n_samples": 1000,
+    "n_features": 68,
+    "tol": 0.001,
+    "all_finite": true,
+    "overall_pass_rate": 0.999,
+    "non_negativity": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "baseline_orig_violating_rows": 1
+    },
+    "bounds": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "immutability": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {},
+      "max_abs_drift": 0.0
+    },
+    "integer_consistency": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    },
+    "derived_rate_consistency": {
+      "pass_rate": 0.999,
+      "violating_rows": 1,
+      "violating_cells": 4,
+      "per_feature_violations": {
+        "Flow Bytes/s": 1,
+        "Flow Packets/s": 1,
+        "Fwd Packets/s": 1,
+        "Bwd Packets/s": 1
+      },
+      "max_rel_errors": {
+        "Flow Bytes/s": 0.043911926562060444,
+        "Flow Packets/s": 0.031249992279681782,
+        "Fwd Packets/s": 0.031249988155098458,
+        "Bwd Packets/s": 0.031250030191895706,
+        "Fwd Packet Length Mean": 2.9340846481318295e-06,
+        "Bwd Packet Length Mean": 5.143662330434988e-06,
+        "Avg Fwd Segment Size": 2.9340846481318295e-06,
+        "Avg Bwd Segment Size": 5.143662330434988e-06,
+        "Average Packet Size": 8.57329560233211e-06,
+        "Packet Length Variance": 0.023560575675219297,
+        "Down/Up Ratio": 1.6696369398161437e-08,
+        "Subflow Fwd Packets": 1.981220075160521e-07,
+        "Subflow Fwd Bytes": 2.956328057734936e-05,
+        "Subflow Bwd Packets": 6.030410789007533e-07,
+        "Subflow Bwd Bytes": 0.0005579015269177034
+      }
+    },
+    "sentinel_preservation": {
+      "pass_rate": 1.0,
+      "violating_rows": 0,
+      "violating_cells": 0,
+      "per_feature_violations": {}
+    }
+  }
+}

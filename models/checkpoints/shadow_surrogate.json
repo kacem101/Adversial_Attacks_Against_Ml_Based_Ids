@@ -1,0 +1,65 @@
+{
+  "model_class": "TabularANN",
+  "input_dim": 68,
+  "num_classes": 2,
+  "hidden_dims": [
+    128,
+    64
+  ],
+  "dropout": 0.2,
+  "seed": 42,
+  "epochs": 12,
+  "batch_size": 512,
+  "lr": 0.001,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.13930697576830525
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.09186317695867002
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.07946442593460647
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.07226743250745242
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.069028354161881
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.06527343811659722
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.0628285990247663
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.06162386768404351
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.05880339294937861
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.057882189991687455
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.0571091936796057
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.055803548320610616
+    }
+  ],
+  "trained_on": "X_train_shadow only"
+}

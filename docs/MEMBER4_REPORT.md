@@ -49,11 +49,11 @@ All `28` adversarial `.npy` files exported by Member 2 (PR #6) plus `4` clean TP
 
 - **Clean baseline audit:** `95.5%` (`ann_baseline`, `test`: `59,182` rows, `25` pre-existing negative artifact rows) and `95.4%` (`cnn_baseline`, `test`: `56,873` rows, `23` artifact rows); residual `4.5%` reflects tiny-duration `float32` rate drift and unclipped raw artifacts.
 - **Why unconstrained attacks fail reality:** `0.0%` pass rate on 11/14 files (`1.1%` on `ann_baseline` FGSM), simultaneously violating `15/15` derived formulas, `9` integer counts, `22–23` immutable fields (max raw drift up to `21.56M` on `ann_baseline` DeepFool and `6.00M` on PGD `ε=0.20`), and breaking `Init_Win_bytes_backward = -1` on `9,276` ANN / `7,867` CNN flows (`~84–88%` sentinel preservation).
-- **Constrained robustness drop:** Restoring immutables and functional consistency collapses `DeepFool` ASR (`99.5% → 25.8%` ANN, `99.3% → 22.8%` CNN) and `1D-CNN` `PGD ε=0.20` ASR (`99.9% → 30.3%`).
+- **Constrained robustness drop:** Restoring immutables and functional consistency collapses `DeepFool` ASR (`99.5% → 25.8%` ANN, `99.3% → 22.8%` CNN) and `1D-CNN` `PGD ε=0.20` ASR (`99.9% → 30.3%`). *(Note: Unconstrained `DeepFool` varies by `0.3 pp` across CPU/GPU float32 evals — `99.19%` M2/M5 vs `99.49%` M4 on ANN; `99.15%` M2 / `99.26%` M4 / `99.58%` M5 on CNN, i.e., 3–4 boundary rows. Constrained `DeepFool` matches identically to 6 decimals: `0.258130` ANN / `0.227754` CNN.)*
 
 ## 4.4 Scaled-to-Raw Epsilon Translation & Nonlinear Cascade Discovery
 
-Full per-feature table exported in `evaluation/results/m4_epsilon_translation_table.csv` (`420` rows). Selected values for `ann_baseline` constrained PGD:
+Full per-feature table exported in `evaluation/results/m4_epsilon_translation_table.csv` (`960` rows across all `64` attack files). Selected values for `ann_baseline` constrained PGD:
 
 | Feature (unit) | `ε = 0.05` (med `|Δ|` / theory) | `ε = 0.10` (med `|Δ|` / theory) | `ε = 0.20` (med `|Δ|` / theory) |
 | :--- | :---: | :---: | :---: |
@@ -85,26 +85,26 @@ All `6` Member 3 sidecar sets (`idsgan`, `surrogate_transfer`, `zoo_{rf,ann,cnn,
 - **Root cause of `99.9%` on `zoo_{ann,cnn,ensemble}` (1/1,000 row):** Row `650` has `orig_dur_us = raw_dur_us = 32.94693 µs` (float32-quantized `32 µs` flow). Recomputing integer `32 µs` rates yields `62,500.0` pkt/s versus `60,606.06` pkt/s from the float32-decoded duration (`rel = 0.031250034 = 1/32`). This is a pure `float32` quantization artifact on a `32 µs` flow, not an attack bug.
 - **Note on `idsgan.npy` split origin:** `idsgan.npy` originates from **`X_val`** (`61,619` malicious rows), kept strictly separate from `X_test` in both `audit_attacks.py` (`subset=val`) and `master_benchmark.py` (`subset=val_malicious`, `scenario=blackbox_val`).
 
-### 4.5.2 Member 2 Day-5 Adaptive PGD-20 Audit (`adaptive` vs. `adaptive_inloop`)
+### 4.5.2 Member 2 Day-5 Adaptive PGD-20 Audit (Finalized PR #19/#20 Checkpoints)
 
-Every one of the `30` Day-5 adaptive files achieves **`100.0%` overall realism pass rate**, **`100.0%` derived-rate consistency**, and **`0.0` immutable drift** (`m4_day5_adaptive_inloop_audit.png`):
+Every one of the `30` regenerated Day-5 adaptive files achieves **`100.0%` overall realism pass rate**, **`100.0%` derived-rate consistency**, and **`0.0` immutable drift** (`m4_day5_adaptive_inloop_audit.png`), matching Member 5's `master_asr_adaptive.csv` to 4 decimal places:
 
-| Defended Target (`n_TP`) | `ε` | Post-Hoc ASR | In-Loop ASR | Post-Hoc med / p95 `L∞` | In-Loop med / p95 `L∞` |
+| Defended Target (`n_rows`) | `ε` | Post-Hoc ASR | In-Loop ASR | Post-Hoc med / p95 `L∞` | In-Loop med / p95 `L∞` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `ann_adv` (`54,956`) | `0.05` | `4.24%` | `3.12%` | `7.06 / 77.83σ` | `7.06 / 77.83σ` |
-| `ann_adv` (`54,956`) | `0.10` | `3.69%` | `5.61%` | `7.76 / 77.82σ` | `7.06 / 77.83σ` |
-| `ann_adv` (`54,956`) | `0.20` | `8.50%` | **`24.24%`** | `12.50 / 77.83σ` | `12.53 / 77.84σ` |
-| `cnn_adv` (`34,476`) | `0.05` | `1.17%` | `0.38%` | `1.41 / 77.84σ` | `1.41 / 77.84σ` |
-| `cnn_adv` (`34,476`) | `0.10` | `2.53%` | `2.29%` | `1.41 / 77.84σ` | `1.41 / 77.84σ` |
-| `cnn_adv` (`34,476`) | `0.20` | `4.35%` | `3.57%` | `1.41 / 77.84σ` | `1.41 / 77.84σ` |
-| `ann_restricted` (`59,108`) | `0.05–0.20` | `0.00%` | `0.00%` | `1.55–5.25 / 77.82–77.83σ` | `1.19e-7 / 0.006σ` |
-| `cnn_restricted` (`58,120`) | `0.05–0.20` | `0.00%` | `0.00%` | `1.57–5.21 / 77.82–77.83σ` | `1.19e-7 / 0.006σ` |
-| **`ensemble_hardened` (true 3-model soft-vote, `52,670`)** | `0.05` | `2.12%` | `2.22%` | `1.41 / 77.83σ` | `1.41 / 77.83σ` |
-| **`ensemble_hardened` (true 3-model soft-vote, `52,670`)** | `0.10` | `3.01%` | `3.28%` | `1.41 / 77.83σ` | `1.41 / 77.83σ` |
-| **`ensemble_hardened` (true 3-model soft-vote, `52,670`)** | `0.20` | `8.95%` | **`12.46%`** | `2.83 / 77.83σ` | `1.41 / 77.84σ` |
+| `ann_adv` (`58,690`) | `0.05` | `2.85%` | `3.47%` | `1.41 / 77.83σ` | `1.41 / 77.83σ` |
+| `ann_adv` (`58,690`) | `0.10` | `2.85%` | `5.35%` | `6.23 / 77.84σ` | `1.41 / 77.84σ` |
+| `ann_adv` (`58,690`) | `0.20` | `5.30%` | **`10.65%`** | `12.54 / 77.84σ` | `3.68 / 77.84σ` |
+| `cnn_adv` (`57,148`) | `0.05` | `3.78%` | `4.71%` | `8.48 / 77.83σ` | `8.48 / 77.83σ` |
+| `cnn_adv` (`57,148`) | `0.10` | `7.44%` | `6.49%` | `9.89 / 77.84σ` | `9.89 / 77.84σ` |
+| `cnn_adv` (`57,148`) | `0.20` | `21.55%` | `21.09%` | `16.92 / 77.84σ` | `19.82 / 77.84σ` |
+| `ann_restricted` (`59,184`) | `0.05–0.20` | `0.00%` | `0.00%` | `1.42–5.21 / 77.82–77.83σ` | `1.19e-7 / 0.006σ` |
+| `cnn_restricted` (`57,951`) | `0.05–0.20` | `0.00%` | `0.00%` | `1.51–5.65 / 77.82–77.83σ` | `1.19e-7 / 0.006σ` |
+| **`ensemble_hardened` (true 3-model soft-vote, `58,753` aligned)** | `0.05` | `2.53%` | `2.73%` | `8.48 / 77.83σ` | `7.06 / 77.83σ` |
+| **`ensemble_hardened` (true 3-model soft-vote, `58,753` aligned)** | `0.10` | `2.17%` | `1.85%` | `8.79 / 77.84σ` | `8.48 / 77.84σ` |
+| **`ensemble_hardened` (true 3-model soft-vote, `58,753` aligned)** | `0.20` | `4.41%` | **`8.02%`** | `14.54 / 77.84σ` | `19.83 / 77.84σ` |
 
-- **True 3-model ensemble vs. 2-model surrogate:** Against M2's `DifferentiableSubEnsemble(ann_adv, cnn_adv)` surrogate, in-loop `ε=0.20` reached `21.95%`. Evaluating the **same** attacks on the true 3-model `ensemble_hardened` (`rf_adv + ann_adv + cnn_adv`) drops ASR to **`12.46%`** (and post-hoc `13.52% → 8.95%`), demonstrating the protective benefit of heterogeneous model diversity.
-- **Why in-loop `p95 L∞` still reaches `77.83σ`:** Although `run_inloop_projected_pgd` clips intermediate steps to `X_orig ± ε`, its final step calls `projector(X_cur, X_orig)` without post-clipping derived rates (`attacks/whitebox_attacks.py:362-363`). Short flows clamped to `1 µs` therefore still exhibit the `2.071 GB/s` (`~77.8σ`) rate cascade — while maintaining `100.0%` formula consistency.
+- **True 3-model ensemble vs. 2-model surrogate:** Against M2's `DifferentiableSubEnsemble(ann_adv, cnn_adv)` surrogate, `ε=0.20` reached `10.58%` (post-hoc) and `11.11%` (in-loop). Evaluating the **same** attacks on the true 3-model `ensemble_hardened` (`rf_adv + ann_adv + cnn_adv`, `58,701` clean TP inside the `58,753` aligned rows) drops ASR to **`4.41%`** (post-hoc) and **`8.02%`** (in-loop), demonstrating the protective benefit of heterogeneous model diversity.
+- **Why in-loop `p95 L∞` still reaches `77.84σ`:** Although `run_inloop_projected_pgd` clips intermediate steps to `X_orig ± ε`, its final step calls `projector(X_cur, X_orig)` without post-clipping derived rates (`attacks/whitebox_attacks.py:362-363`). Short flows clamped to `1 µs` therefore still exhibit the `2.071 GB/s` (`~77.8σ`) rate cascade — while maintaining `100.0%` formula consistency.
 - **Why `ann_restricted`/`cnn_restricted` show `77.8σ` (post-hoc) vs `0.006σ` (in-loop):** Both achieve `0.00%` ASR because all `24` kept features are immutable (`0` attacker degrees of freedom). Post-hoc PGD uses `num_random_init=1` on unused mutable columns (which projection clamps into rate spikes), whereas in-loop PGD uses `num_random_init=0` and receives zero gradient, leaving flows nearly unchanged (except `max = 25.78σ` repairing a pre-existing negative-artifact clean flow).
 
 ## 4.6 Limitations

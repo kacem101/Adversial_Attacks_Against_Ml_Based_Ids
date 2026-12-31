@@ -43,7 +43,9 @@ import polars as pl
 
 def load_cicids2017(raw_dir: Path = config.RAW_DATA_DIR):
     """Load raw CIC-IDS2017 CSVs, normalize column names, and drop leaky/constant columns."""
-    files = list(raw_dir.rglob("*.csv"))
+    ml_csv_dir = raw_dir / "MachineLearningCSV" / "MachineLearningCVE"
+    search_dir = ml_csv_dir if ml_csv_dir.is_dir() else raw_dir
+    files = sorted(search_dir.rglob("*.csv"))
     dfs = []
 
     for file in files:
@@ -60,11 +62,7 @@ def load_cicids2017(raw_dir: Path = config.RAW_DATA_DIR):
 
     df = pl.concat(dfs, how="diagonal_relaxed")
 
-    #remove duplicates
-
-    df = df.unique(maintain_order=False)
-
-    # Normalize column names
+    # Normalize column names before deduplication so whitespace variants collapse cleanly
     df = df.rename({
         col: col.strip()
         for col in df.collect_schema().names()
@@ -77,6 +75,9 @@ def load_cicids2017(raw_dir: Path = config.RAW_DATA_DIR):
         .str.strip_chars()
         .alias("attack_family")
     )
+
+    # Remove exact duplicates
+    df = df.unique(maintain_order=False)
 
     # Binary classification target
     df = df.with_columns(

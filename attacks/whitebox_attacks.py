@@ -457,7 +457,7 @@ def run_day5_adaptive(
             return self.base(x * self.feature_mask)
 
     def _load_defended_torch(path: Path, builder: Any) -> Any:
-        payload = torch.load(path, map_location="cpu", weights_only=False)
+        payload = torch.load(path, map_location="cpu", weights_only=True)
         if isinstance(payload, dict) and "state_dict" in payload:
             base = builder(input_dim=int(payload.get("n_features", n_features)), num_classes=2)
             base.load_state_dict(payload["state_dict"])

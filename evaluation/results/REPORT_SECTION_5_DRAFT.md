@@ -5,7 +5,7 @@
 ## 5.1 Scope and metric discipline
 - ASR is **TP-only**: denominator = malicious samples correctly detected before attack by the **target** model; numerator = those flipped to benign.
 - **Every ASR row/table pairs the ASR with the target model's clean attack recall** (`clean_attack_recall`, `n_clean_tp` columns in all `master_asr_*.csv`, including black-box sidecar rows; full-test recall also in `master_clean_metrics.csv`).
-- Scenarios are kept in **separate files**: `master_asr_non_adaptive.csv` (native baseline attacks), `master_asr_transfer.csv` (non-adaptive transfer of M2 baseline ANN/CNN attack sets, source labeled separately), `master_asr_blackbox.csv` (M3 black-box), `master_asr_blackbox_val.csv` (IDSGAN, `X_val` only), `master_asr_blackbox_test.csv` (`X_test` black-box only), and `master_asr_adaptive.csv` (M2 adaptive, waiting — not reported here).
+- Scenarios are kept in **separate files**: `master_asr_non_adaptive.csv` (native baseline attacks), `master_asr_transfer.csv` (non-adaptive transfer of M2 baseline ANN/CNN attack sets, source labeled separately), `master_asr_blackbox.csv` (M3 black-box), `master_asr_blackbox_val.csv` (IDSGAN, `X_val` only), `master_asr_blackbox_test.csv` (`X_test` black-box only), and `master_asr_adaptive.csv` (M2 adaptive, evaluated).
 - Transfer alignment uses source TP-index files (`*_test_tp_idx.npy`, `*_mal1k_tp_idx.npy`); ASR and recall use the **target** model's own clean predictions on those aligned rows.
 - Sidecar-paired M3 sets (`<stem>_orig.npy` + `<stem>_y.npy`) are evaluated on their own clean base; `subset` and `scenario` preserve split origin (`idsgan → val_malicious / blackbox_val`, `surrogate_transfer → test / blackbox_transfer`, `zoo_* → test_mal_1k / blackbox_zoo`). Provenance was verified numerically: `idsgan_orig.npy` matches 100% of `X_val` malicious rows, while `surrogate_transfer_orig.npy` and `zoo_*_orig.npy` match 100% of `X_test` rows.
 
@@ -196,12 +196,12 @@ Query-limited ZOO (`zoo_{rf,ann,cnn,ensemble}.npy`, 1,000 rows each from `X_test
 | cnn_restricted | pgd_eps0.10_adaptive_inloop | 0.9644 | 57951 | 0.0000 |
 | cnn_restricted | pgd_eps0.20_adaptive | 0.9644 | 57951 | 0.0000 |
 | cnn_restricted | pgd_eps0.20_adaptive_inloop | 0.9644 | 57951 | 0.0000 |
-| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.05_adaptive | 0.9875 | 58701 | 0.0253 |
-| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.05_adaptive_inloop | 0.9875 | 58701 | 0.0273 |
-| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.10_adaptive | 0.9875 | 58701 | 0.0217 |
-| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.10_adaptive_inloop | 0.9875 | 58701 | 0.0185 |
-| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.20_adaptive | 0.9875 | 58701 | 0.0441 |
-| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.20_adaptive_inloop | 0.9875 | 58701 | 0.0802 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.05_adaptive | 0.9875 | 58753 | 0.0253 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.05_adaptive_inloop | 0.9875 | 58753 | 0.0273 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.10_adaptive | 0.9875 | 58753 | 0.0217 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.10_adaptive_inloop | 0.9875 | 58753 | 0.0185 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.20_adaptive | 0.9875 | 58753 | 0.0441 |
+| ensemble_hardened (M2 ANN+CNN subensemble target) | pgd_eps0.20_adaptive_inloop | 0.9875 | 58753 | 0.0802 |
 
 ## 5.7 Training details (real, train-only)
 - **ANN_adv / CNN_adv:** ART `AdversarialTrainer` + M4-projected PGD-5 (`eps=0.1`, `eps_step=0.03`, `max_iter=5`, `batch_size=512`, `ratio=0.5`, `nb_epochs=3`, `projector=make_domain_projector()`), M1 balanced class weights, val-macro-F1 best-epoch selection; full `X_train_main` only.
@@ -211,7 +211,7 @@ Query-limited ZOO (`zoo_{rf,ann,cnn,ensemble}.npy`, 1,000 rows each from `X_test
 
 ## 5.8 Reproducibility & artifacts (Member 5)
 - `.venv\Scripts\python.exe -m pytest tests/ -v` → **58 passed, 1 warning**
-- `.venv\Scripts\python.exe evaluation\master_benchmark.py --eval-only` → 11 models, 154 family rows, 4,568 ASR rows
-- CSVs: `master_clean_metrics.csv`, `master_family_metrics.csv`, `master_asr_tp_only.csv`, `master_asr_non_adaptive.csv`, `master_asr_transfer.csv`, `master_asr_blackbox.csv`, `master_asr_blackbox_val.csv`, `master_asr_blackbox_test.csv`, `master_asr_adaptive.csv` (waiting)
+- `.venv\Scripts\python.exe evaluation\master_benchmark.py --eval-only` → 11 models, 154 family rows, 4,610 ASR rows
+- CSVs: `master_clean_metrics.csv`, `master_family_metrics.csv`, `master_asr_tp_only.csv`, `master_asr_non_adaptive.csv`, `master_asr_transfer.csv`, `master_asr_blackbox.csv`, `master_asr_blackbox_val.csv`, `master_asr_blackbox_test.csv`, `master_asr_adaptive.csv`
 - PNGs: `master_clean_metrics.png`, `master_asr_tp_only.png`, `master_epsilon_asr_curves.png`, `master_scenario_asr_bars.png`
 - JSON: `master_benchmark_summary.json`
